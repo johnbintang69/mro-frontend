@@ -1,5 +1,5 @@
 import { USE_MOCK } from './services/env';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   ArrowLeft,
   Plus,
@@ -35,6 +35,7 @@ import { UserManagement } from './components/UserManagement';
 import {
   DEPARTMENTS,
   SCRAP_CATEGORIES,
+  WASTE_CATEGORIES,
   getApplicants,
   getAvailableQty,
   type Department,
@@ -43,6 +44,7 @@ import {
   mroApi,
   resolveItemName,
   onlyCompleteActive,
+  type MasterItem,
 } from './services/mroApi';
 
 const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
@@ -150,6 +152,8 @@ const I18N = {
     all: "Semua",
     allDepartments: "Semua Departemen",
     inUse: "In use",
+    stillInUse: "Masih digunakan",
+    wasteClassificationLabel: "KLASIFIKASI LIMBAH:",
     scrap: "Scrap",
     btnFind: "Cari",
     btnReset: "Reset",
@@ -225,6 +229,13 @@ const I18N = {
     editQty: "Quantity",
     editApplicant: "Applicant",
     editHint: "Simpan perubahan klasifikasi Waste/Scrap. Lokasi, Qty, dan Pemohon dapat diubah.",
+    quantityLimit: "Quantity harus antara 1 sampai {qty}.",
+    stockEmpty: "Stok habis: AVAILABLE QTY = 0. Transaksi tidak dapat disimpan.",
+    qtyExceedsMsg: "Total QTY ({requested}) melebihi AVAILABLE QTY ({available}). Kurangi jumlah permintaan.",
+    pickItemFirst: "Pilih item terlebih dahulu.",
+    issuedNoRequired: "Nomor Pengeluaran (Issued No) tidak boleh kosong.",
+    qtyRowInvalid: "Quantity tiap baris harus lebih besar dari 0.",
+    qtyZeroMsg: "Total QTY harus lebih besar dari 0.",
     btnUpdate: "Update",
     // Messages
     confirmTitle: "Konfirmasi Penghapusan Data",
@@ -261,6 +272,8 @@ const I18N = {
     all: "All",
     allDepartments: "All Departments",
     inUse: "In use",
+    stillInUse: "Still in use",
+    wasteClassificationLabel: "WASTE CLASSIFICATION:",
     scrap: "Scrap",
     btnFind: "Find",
     btnReset: "Reset",
@@ -330,6 +343,13 @@ const I18N = {
     editQty: "Quantity",
     editApplicant: "Applicant",
     editHint: "Save the Waste/Scrap classification change. Location, Qty, and Applicant can be edited.",
+    quantityLimit: "Quantity must be between 1 and {qty}.",
+    stockEmpty: "Stock exhausted: AVAILABLE QTY = 0. The transaction cannot be saved.",
+    qtyExceedsMsg: "Total QTY ({requested}) exceeds AVAILABLE QTY ({available}). Reduce the requested quantity.",
+    pickItemFirst: "Select item & row first.",
+    issuedNoRequired: "Issued No cannot be empty.",
+    qtyRowInvalid: "Quantity for every row must be greater than 0.",
+    qtyZeroMsg: "Total QTY must be greater than 0.",
     btnUpdate: "Update",
     confirmTitle: "Confirm Record Deletion",
     confirmDesc: "The selected record will be permanently deleted. Please make sure the document number and item are correct.",
@@ -364,6 +384,8 @@ const I18N = {
     all: "全部",
     allDepartments: "全部部门",
     inUse: "使用中",
+    stillInUse: "使用中",
+    wasteClassificationLabel: "废料分类：",
     scrap: "报废",
     btnFind: "查询",
     btnReset: "重置",
@@ -433,6 +455,13 @@ const I18N = {
     editQty: "数量",
     editApplicant: "领用人",
     editHint: "保存报废分类变更。库位、数量与领用人可修改。",
+    quantityLimit: "数量必须在 1 到 {qty} 之间。",
+    stockEmpty: "库存耗尽：AVAILABLE QTY = 0。无法保存该交易。",
+    qtyExceedsMsg: "QTY 总计 ({requested}) 超过可用数量 ({available})。请减少请求数量。",
+    pickItemFirst: "请先选择物料。",
+    issuedNoRequired: "出库单号不能为空。",
+    qtyRowInvalid: "每一行的数量都必须大于 0。",
+    qtyZeroMsg: "数量总计必须大于 0。",
     btnUpdate: "更新",
     confirmTitle: "确认删除记录",
     confirmDesc: "所选记录将被永久删除。请确认已选择正确的文件编号和商品。",
@@ -501,6 +530,8 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [editStoreLoc, setEditStoreLoc] = useState('');
   const [editQty, setEditQty] = useState(1);
+  const [editQtyOriginal, setEditQtyOriginal] = useState(1);
+  const [editStatusOriginal, setEditStatusOriginal] = useState<ScrapStatus>('In use');
 
   const t = I18N[lang];
   const isDarkMode = theme === 'dark';
@@ -633,7 +664,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
   }, [activeDept, activeTab]);
 
   // MRO Data Add/Edit: item picker MUST show only complete & active items for ALL departments.
-  const allowedMaster = onlyCompleteActive(masterItems);
+  const allowedMaster = useMemo(() => onlyCompleteActive(masterItems), [masterItems]);
 
   // Jika item yang dipilih tidak lagi valid (mis. jadi tidak lengkap setelah PMC save), reset pilihan.
   useEffect(() => {
@@ -643,13 +674,15 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
     }
   }, [allowedMaster, selectedItem]);
 
-  const filteredItems = Object.entries(allowedMaster).filter(([code, item]: [string, any]) => {
-    const q = itemQuery.toLowerCase();
-    return !q || code.toLowerCase().includes(q) ||
-           item.nameEN.toLowerCase().includes(q) ||
-           item.nameCN.toLowerCase().includes(q) ||
-           item.nameID.toLowerCase().includes(q);
-  });
+  const filteredItems = useMemo(() => {
+    const q = itemQuery.trim().toLowerCase();
+    return Object.entries(allowedMaster).filter(([code, item]: [string, any]) => {
+      return code.toLowerCase().includes(q) || 
+             (item.nameEN?.toLowerCase().includes(q)) || 
+             (item.nameID?.toLowerCase().includes(q)) || 
+             (item.nameCN?.toLowerCase().includes(q));
+    }).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [itemQuery, allowedMaster]);
 
   const currentMasterItem = selectedItem ? masterItems[selectedItem] : null;
 
@@ -702,9 +735,11 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
     }
     setSelectedId(rec.id);
     setEditStatus(rec.status);
+    setEditStatusOriginal(rec.status);
     setEditApplicant(rec.applicant);
-    setEditStoreLoc(rec.location || 'TMAI-001');
-    setEditQty(rec.qty || 1);
+    setEditStoreLoc(rec.location ?? '');
+    setEditQtyOriginal(Number(rec.qty ?? rec.quantity ?? 0));
+        setEditQty(Number(rec.qty ?? rec.quantity ?? 0) || 1);
     setIsEditModalOpen(true);
   };
 
@@ -727,50 +762,54 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
   const addRequestedQty = issuedRows.reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
   const addStockExhausted = !!selectedItem && addAvailableQty === 0;
   const addQtyExceeds = !!selectedItem && addRequestedQty > addAvailableQty;
-  const addSaveBlocked = !selectedItem || issuedRows.length === 0 || addStockExhausted || addQtyExceeds;
+  // Every row must carry a real positive qty (blank / 0 / NaN => Save disabled).
+  const addQtyInvalid = issuedRows.some(r => !(Number(r.qty) > 0));
+  const addSaveBlocked = !selectedItem || issuedRows.length === 0 || addStockExhausted || addQtyExceeds || addQtyInvalid;
 
-  // Real-time stock state for the Edit modal (the record being edited is excluded).
-  const editTargetRec = selectedId != null ? mroRecords.find(r => r.id === selectedId) : undefined;
-  const editAvailableQty = editTargetRec
-    ? getAvailableQty(editTargetRec.itemNo, mroRecords, masterItems, editTargetRec.id)
-    : 0;
-  const editQtyExceeds = !!editTargetRec && (editQty < 1 || editQty > editAvailableQty);
+  // Real-time stock state for the Edit modal.
+  // NOTE: Update button validation uses editQtyOriginal (original row qty), NOT getAvailableQty.
+  const editTargetRec = selectedId != null ? mroRecords.find(r => String(r.id) === String(selectedId)) : undefined;
+  const actualOriginalQty = Number(editTargetRec?.qty ?? editTargetRec?.quantity ?? 0);
+  const editQtyNum = Number(editQty);
+  const editQtyInvalid = !editTargetRec || !Number.isFinite(editQtyNum) || editQtyNum <= 0 || editQtyNum > actualOriginalQty;
 
   const stockWarnMsg = (requested: number, available: number, exhausted: boolean) => {
     if (exhausted) {
-      return lang === 'ID'
-        ? 'Stok habis: AVAILABLE QTY = 0. Transaksi tidak dapat disimpan.'
-        : lang === 'EN'
-          ? 'Stock exhausted: AVAILABLE QTY = 0. The transaction cannot be saved.'
-          : '库存耗尽：AVAILABLE QTY = 0。无法保存该交易。';
+      return t.stockEmpty;
     }
     if (lang === 'ID') {
-      return `Total QTY (${requested}) melebihi AVAILABLE QTY (${available}). Kurangi jumlah permintaan.`;
+      return t.qtyExceedsMsg.replace('{requested}', String(requested)).replace('{available}', String(available));
     }
     if (lang === 'EN') {
-      return `Total QTY (${requested}) exceeds AVAILABLE QTY (${available}). Reduce the requested quantity.`;
+      return t.qtyExceedsMsg.replace('{requested}', String(requested)).replace('{available}', String(available));
     }
-    return `QTY 总计 (${requested}) 超过可用数量 (${available})。请减少请求数量。`;
+    return t.qtyExceedsMsg.replace('{requested}', String(requested)).replace('{available}', String(available));
   };
 
   const handleSaveMro = () => {
     const first = issuedRows[0];
     if (!selectedItem || !first) {
-      showToast(activeDept === 'ADMIN ONLY' ? 'Select item & row first.' : 'Pilih item terlebih dahulu.');
+      showToast(t.pickItemFirst);
       return;
     }
     
     // Validation: Issued No not empty
     if (issuedRows.some(r => !r.issuedNo.trim())) {
-      showToast(lang === 'ID' ? 'Nomor Pengeluaran (Issued No) tidak boleh kosong.' : 'Issued No cannot be empty.');
+      showToast(t.issuedNoRequired);
       return;
     }
     
+    // Validation: every row must carry a real positive qty (no silent fallback to 1)
+    if (issuedRows.some(r => !(Number(r.qty) > 0))) {
+      showToast(t.qtyRowInvalid);
+      return;
+    }
+
     // Dynamic available qty calculation
     const totalIssued = issuedRows.reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
     const available = getAvailableQty(selectedItem, mroRecords, masterItems);
     if (totalIssued <= 0) {
-      showToast(t.validateMsg || 'Total QTY harus lebih besar dari 0.');
+      showToast(t.qtyZeroMsg);
       return;
     }
     if (available === 0 || totalIssued > available) {
@@ -824,20 +863,122 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
 
   const handleUpdateMro = () => {
     if (!selectedId) return;
+    const target = mroRecords.find(r => String(r.id) === String(selectedId));
+    if (!target) return;
+
+    // Never trust the editQtyOriginal state — re-read the original record directly
+    // so a stale default (1) can never reject a valid qty or trigger a wrong full-update.
+    const origQty = Number(target.qty ?? (target as any).quantity ?? 0);
+    const newQty = Number(editQty);
+    if (!Number.isFinite(newQty) || newQty <= 0 || newQty > origQty) {
+      showToast(
+        t.quantityLimit.replace('{qty}', String(origQty))
+      );
+      return;
+    }
+
+    const isWasteStatus = (s: string) => s === 'Metal' || s === 'Plastic' || s === 'Paper' || s === 'Wood' || s === 'Glass';
+    const isPartialScrap =
+      (editStatusOriginal || target.status) === 'In use' &&
+      isWasteStatus(editStatus) &&
+      newQty < origQty;
+
     setIsSubmitting(true);
     setTimeout(async () => {
-      const target = mroRecords.find(r => r.id === selectedId);
-      const updated = target
-        ? { ...target, status: editStatus, applicant: editApplicant || target.applicant, location: editStoreLoc || target.location, qty: editQty }
-        : null;
       try {
-        if (updated) await mroApi.updateRecord(updated);
-        const fresh = await mroApi.listRecords();
-        setMroRecords(fresh);
+        if (isPartialScrap) {
+          // CONDITION B — Auto-split: keep remainder as In use, create a new scrap record
+          const remainderQty = origQty - newQty;
+          const updatedOld: MroRecord = {
+            ...target,
+            status: 'In use',
+            applicant: editApplicant || target.applicant,
+            location: editStoreLoc || target.location,
+            qty: remainderQty,
+          };
+
+          // Build unique split issuedNo: <originalIssuedNo>-S1, -S2, ...
+          const baseIssued = target.issuedNo || `ISS-${target.id}`;
+          const splitRegex = new RegExp(`^${baseIssued.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-S(\\d+)$`);
+          let maxS = 0;
+          for (const r of mroRecords) {
+            const m = (r.issuedNo || '').match(splitRegex);
+            if (m) maxS = Math.max(maxS, parseInt(m[1], 10));
+          }
+          const newIssuedNo = `${baseIssued}-S${maxS + 1}`;
+
+          const now = new Date();
+          const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+          const newId = (Date.now() % 1000000000) + Math.floor(Math.random() * 1000);
+          const newScrapRecord: MroRecord = {
+                      id: newId,
+                      dept: target.dept,
+                      issuedNo: newIssuedNo,
+                      date: todayStr,
+                      createdAtMs: Date.now(),
+                      itemNo: target.itemNo,
+                      lotNo: target.lotNo,
+                      uom: target.uom,
+                      qty: newQty,
+                      applicant: editApplicant || target.applicant,
+                      location: editStoreLoc || target.location,
+                      status: editStatus,
+                    };
+
+          await mroApi.updateRecord(updatedOld);
+          await mroApi.addRecord(newScrapRecord);
+          const fresh = await mroApi.listRecords();
+          setMroRecords(fresh);
+        } else {
+          // CONDITION A — Full update (normal behavior)
+          const updated: MroRecord = {
+            ...target,
+            status: editStatus,
+            applicant: editApplicant || target.applicant,
+            location: editStoreLoc || target.location,
+            qty: newQty,
+          };
+          await mroApi.updateRecord(updated);
+          const fresh = await mroApi.listRecords();
+          setMroRecords(fresh);
+        }
       } catch {
-        setMroRecords(prev => prev.map(r => r.id === selectedId
-          ? { ...r, status: editStatus, applicant: editApplicant || r.applicant, location: editStoreLoc || r.location, qty: editQty }
-          : r));
+        // fallback: apply local optimistic update
+        if (isPartialScrap) {
+          const remainderQty = origQty - newQty;
+          const baseIssued = target.issuedNo || `ISS-${target.id}`;
+          const splitRegex = new RegExp(`^${baseIssued.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-S(\\d+)$`);
+          let maxS = 0;
+          for (const r of mroRecords) {
+            const m = (r.issuedNo || '').match(splitRegex);
+            if (m) maxS = Math.max(maxS, parseInt(m[1], 10));
+          }
+          const newIssuedNo = `${baseIssued}-S${maxS + 1}`;
+          const now = new Date();
+          const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+          const newId = (Date.now() % 1000000000) + Math.floor(Math.random() * 1000);
+          const newScrapRecord: MroRecord = {
+                      ...target,
+                      id: newId,
+                      issuedNo: newIssuedNo,
+                      date: todayStr,
+                      createdAtMs: Date.now(),
+                      qty: newQty,
+                      status: editStatus,
+                      applicant: editApplicant || target.applicant,
+                      location: editStoreLoc || target.location,
+                    };
+          setMroRecords(prev => [
+            newScrapRecord,
+            ...prev.map(r => String(r.id) === String(selectedId)
+              ? { ...r, status: 'In use' as const, qty: remainderQty, applicant: editApplicant || r.applicant, location: editStoreLoc || r.location }
+              : r),
+          ]);
+        } else {
+          setMroRecords(prev => prev.map(r => String(r.id) === String(selectedId)
+            ? { ...r, status: editStatus, applicant: editApplicant || r.applicant, location: editStoreLoc || r.location, qty: newQty }
+            : r));
+        }
       }
       setIsEditModalOpen(false);
       setSelectedId(null);
@@ -1161,9 +1302,8 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
             <Plus size={16} /> {t.btnAdd}
           </button>
           <button disabled={!selectedId} onClick={() => {
-                      const rec = filteredRecords.find(r => r.id === selectedId);
-                      if (rec) setEditStatus(rec.status);
-                      setIsEditModalOpen(true);
+                      const rec = filteredRecords.find(r => String(r.id) === String(selectedId));
+                      if (rec) handleEdit(rec);
                     }}                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed border"
                   style={{
                     backgroundColor: theme === 'light' ? 'var(--color-bg-page)' : 'var(--color-bg-card)',
@@ -1435,7 +1575,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
               </div>
               <div>
                 <div className="font-bold uppercase text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>{t.availableQty}</div>
-                <div className="font-mono text-sm font-bold" style={{ color: '#15803D' }}>{getAvailableQty(selectedItem, mroRecords, masterItems)}</div>
+                <div className="font-mono text-sm font-bold" style={{ color: '#15803D' }}>{addAvailableQty}</div>
               </div>
             </div>
           )}
@@ -1502,10 +1642,11 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
                       </td>
                       <td className="px-4 py-3.5 text-right whitespace-nowrap tabular-nums align-middle">
                         <input type="number" min="1" className="w-full rounded-lg px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                               defaultValue={row.qty}
+                               value={row.qty === 0 || Number.isNaN(row.qty) ? '' : row.qty}
                                onChange={e => {
+                                 const raw = e.target.value;
                                  const next = [...issuedRows];
-                                 next[idx] = { ...next[idx], qty: Number(e.target.value) };
+                                 next[idx] = { ...next[idx], qty: raw === '' ? 0 : Number(raw) };
                                  setIssuedRows(next);
                                }}
                                style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-primary)', backgroundColor: 'var(--color-bg-page)' }} />
@@ -1513,7 +1654,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
                       <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle min-w-[130px]">
                         <select className="w-full rounded-lg px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 min-w-[130px]"
                                 style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-primary)', backgroundColor: 'var(--color-bg-page)' }}
-                                defaultValue={row.storeLoc}
+                                value={row.storeLoc}
                                 onChange={e => {
                                   const next = [...issuedRows];
                                   next[idx] = { ...next[idx], storeLoc: e.target.value };
@@ -1641,22 +1782,53 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
 
             <div>
               <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.editScrapClass}</label>
-              <div className="grid grid-cols-3 gap-2">
-                {SCRAP_CATEGORIES.map(status => {
+              {/* Baris 1 — Status Normal (In use) */}
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <button
+                  type="button"
+                  onClick={() => setEditStatus('In use')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-all border ${editStatus === 'In use'
+                    ? (isDarkMode ? 'border-emerald-400/80 bg-emerald-950/70 ring-2 ring-emerald-400/40 text-emerald-100'
+                                  : 'border-emerald-400 bg-emerald-50 ring-2 ring-emerald-300 text-emerald-800')
+                    : (isDarkMode ? 'border-zinc-600 bg-zinc-800 text-zinc-300'
+                                  : 'border-zinc-300 bg-white text-zinc-600')
+                  }`}
+                >
+                  <span className={`w-2.5 h-2.5 rounded-full ${editStatus === 'In use' ? 'bg-emerald-500' : 'bg-zinc-400'}`} />
+                  <span>{t.inUse}</span>
+                </button>
+                <span className="text-[9px] font-semibold" style={{ color: 'var(--color-text-secondary)' }}>{t.stillInUse}</span>
+              </div>
+
+              {/* Baris 2 — Kategori Limbah */}
+              <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>
+                {t.wasteClassificationLabel}
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {WASTE_CATEGORIES.map(status => {
                   const isActive = editStatus === status;
-                  const activeClass = status === 'In use'
-                    ? (isDarkMode ? 'border-emerald-500 bg-emerald-950/60 ring-2 ring-emerald-500/30' : 'border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500/30')
-                    : (isDarkMode ? 'border-rose-500 bg-rose-950/60 ring-2 ring-rose-500/30' : 'border-rose-500 bg-rose-50 ring-2 ring-rose-500/30');
+                  const pillClass = isDarkMode
+                    ? (isActive
+                        ? 'border-rose-400/80 bg-rose-950/70 ring-2 ring-rose-400/40 text-rose-100'
+                        : 'border-zinc-600 bg-zinc-800 text-zinc-300')
+                    : (isActive
+                        ? 'border-rose-400 bg-rose-50 ring-2 ring-rose-300 text-rose-800'
+                        : 'border-zinc-300 bg-white text-zinc-600');
+                  const dotClass = isActive ? 'bg-rose-500' : 'bg-zinc-400';
                   return (
-                    <button key={status} type="button" onClick={() => setEditStatus(status)}
-                            className={`border rounded-lg p-2.5 text-[10px] font-bold transition-all flex flex-col items-center gap-1 ${isActive ? activeClass : ''}`}
-                            style={{ borderColor: isActive ? undefined : 'var(--color-border)', backgroundColor: isActive ? undefined : (isDarkMode ? 'var(--color-bg-input)' : 'var(--color-bg-hover)'), color: 'var(--color-text-primary)' }}>
-                      <span className={`w-2 h-2 rounded-full ${status === 'In use' ? 'bg-green-500' : 'bg-rose-500'}`} />
-                      <span>{status === 'In use' ? t.inUse : status}</span>
+                    <button
+                      key={status}
+                      type="button"
+                      onClick={() => setEditStatus(status as ScrapStatus)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${pillClass}`}
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`} />
+                      {status}
                     </button>
                   );
                 })}
               </div>
+
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -1688,7 +1860,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
           <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-card)' }}>
             <button onClick={() => setIsEditModalOpen(false)} className="px-4 py-2 rounded-lg border text-xs font-bold"
                     style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}>{t.btnCancel}</button>
-            <button disabled={editQty < 1 || !editStoreLoc || editQtyExceeds} onClick={handleUpdateMro} className="px-4 py-2 rounded-lg text-white text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed" style={{ backgroundColor: '#0284C7' }}>{t.btnUpdate}</button>
+            <button disabled={editQtyInvalid || !editStoreLoc.trim()} onClick={handleUpdateMro} className="px-4 py-2 rounded-lg text-white text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed" style={{ backgroundColor: '#0284C7' }}>{t.btnUpdate}</button>
           </div>
         </div>
       </div>

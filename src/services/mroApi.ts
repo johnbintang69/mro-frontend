@@ -27,6 +27,8 @@ export const DEPARTMENTS: string[] = [
 export type ScrapStatus = string;
 
 export const SCRAP_CATEGORIES: string[] = ['Metal', 'Plastic', 'Paper', 'Wood', 'Glass', 'In use'];
+// Kategori limbah saja (tanpa 'In use') untuk pill horizontal di modal Edit.
+export const WASTE_CATEGORIES: string[] = ['Metal', 'Plastic', 'Paper', 'Wood', 'Glass'];
 
 export interface MasterItem {
   code: string;
@@ -227,12 +229,15 @@ export function getAvailableQty(
   masterItems: Record<string, MasterItem>,
   excludeRecordId?: number
 ): number {
-  const master = masterItems[itemNo];
-  const initialStock = master?.initialStock ?? master?.availQty ?? 100;
+  const code = (itemNo ?? '').toString().trim().toUpperCase();
+  const master = masterItems[itemNo] ?? masterItems[code];
+  const initialStock = Number((master as any)?.initialStock ?? (master as any)?.availQty ?? (master as any)?.available_qty ?? 100);
   let totalIssued = 0;
-  for (const r of records) {
-    if (r.itemNo === itemNo && (!excludeRecordId || r.id !== excludeRecordId)) {
-      totalIssued += Number(r.qty) || 0;
+  for (const r of records as any[]) {
+    const recCode = (r?.itemNo ?? r?.item_no ?? r?.itemCode ?? '').toString().trim().toUpperCase();
+    if (recCode === code && (!excludeRecordId || r?.id !== excludeRecordId)) {
+      // Sum the actual quantity value (NOT +1 per row / NOT records.length).
+      totalIssued += Number(r?.quantity ?? r?.qty ?? 0) || 0;
     }
   }
   return Math.max(0, initialStock - totalIssued);
