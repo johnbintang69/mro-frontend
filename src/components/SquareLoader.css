@@ -1,0 +1,42 @@
+/*
+ * From Uiverse.io by elijahgummer - @url:`https://uiverse.io/elijahgummer/sour-earwig-21`
+ * MIT License, Copyright (c) elijahgummer (Elijah W Gummer)
+ * Adapted to React (Blue Accent) for MRO Frontend
+ */
+
+.mro-square-loader {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 50px;
+  height: 50px;
+}
+
+.mro-square-loader__box {
+  width: 50px;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mro-square-loader__box svg {
+  stroke: #2563eb;
+  stroke-dasharray: 50;
+  stroke-dashoffset: 50;
+  animation: mroSquareDash 2s linear infinite;
+}
+
+@keyframes mroSquareDash {
+  0% {
+    stroke-dashoffset: 100;
+    transform: rotate(0deg);
+  }
+  50% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    transform: rotate(360deg);
+  }
+}

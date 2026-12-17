@@ -1,0 +1,69 @@
+/*
+ * From Uiverse.io by alexruix - @url:`https://uiverse.io/alexruix/slippery-snail-18`
+ * MIT License, Copyright (c) alexruix (Alex Ruiz)
+ * Adapted to React (Light/Dark Mode Scoped) for MRO Login Modal
+ */
+
+/* --- Light Mode (default) --- */
+.mro-login-input-group {
+  position: relative;
+  width: 100%;
+}
+
+.mro-login-input {
+  width: 100%;
+  padding: 0.95rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid #cbd5e1; /* slate-300 */
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.875rem;
+  transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  outline: none;
+}
+
+.mro-login-input:focus {
+  border-color: #1a73e8;
+  box-shadow: 0 0 0 1px #1a73e8;
+}
+
+.mro-login-label {
+  position: absolute;
+  left: 1rem;
+  top: 0.95rem;
+  padding: 0 0.25rem;
+  background: #ffffff; /* matches modal card in light mode */
+  color: #64748b;
+  font-size: 0.875rem;
+  transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: none;
+}
+
+.mro-login-input:focus ~ .mro-login-label,
+.mro-login-input:not(:placeholder-shown) ~ .mro-login-label {
+  top: -0.6rem;
+  font-size: 0.75rem;
+  color: #1a73e8;
+}
+
+/* --- Dark Mode (scoped to login modal) --- */
+[data-theme='dark'] .mro-login-input {
+  border-color: #525252; /* neutral-600 */
+  background: var(--color-bg-card); /* matches modal card (#18181B) */
+  color: #f5f5f5;
+}
+
+[data-theme='dark'] .mro-login-input:focus {
+  border-color: #2196f3;
+  box-shadow: 0 0 0 1px #2196f3;
+}
+
+[data-theme='dark'] .mro-login-label {
+  background: var(--color-bg-card); /* same as modal card */
+  color: #a3a3a3;
+}
+
+[data-theme='dark'] .mro-login-input:focus ~ .mro-login-label,
+[data-theme='dark'] .mro-login-input:not(:placeholder-shown) ~ .mro-login-label {
+  color: #2196f3;
+}

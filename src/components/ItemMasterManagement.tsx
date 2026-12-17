@@ -1,0 +1,698 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  Search, Edit, AlertTriangle, X, ChevronLeft, ChevronRight, Download, RefreshCw,
+} from 'lucide-react';
+import { mroApi } from '../services/mroApi';
+import { SquareLoader } from './SquareLoader';
+import MASTER_SEED from '../data/masterItemsDummy.json';
+import { translateCnToEn, hasUntranslatedCjk } from '../data/cnEnDictionary';
+import { mapToStandardUom, mapEnToStandardCn, UOM_OPTIONS } from '../data/uomReference';
+import { mapErpToItemCategory, ERP_TO_ITEM_CATEGORY, ERP_CATEGORIES, ITEM_CATEGORY_LABELS } from '../data/itemCategoryReference';
+
+/* ERP_CATEGORIES & ITEM_CATEGORY_LABELS imported from itemCategoryReference.ts */
+
+interface MasterItemRow {
+  id: number;
+  item_no: string;
+  item_no_src: string;
+  en_desc: string;
+  cn_desc: string;
+  en_uom: string;
+  cn_uom: string;
+  erp_category: string;
+  item_category: string;
+  hs_code: string;
+  is_active: boolean;
+}
+
+interface ItemMasterManagementProps {
+  lang: 'ID' | 'EN' | 'CN';
+  theme: 'light' | 'dark';
+  currentDept: string;
+}
+
+const STORAGE_KEY = 'mro-master-items-v13';
+
+/* MRO + full 15 ERP category scope (per spec) */
+const MRO_ERP_CATS = new Set(ERP_CATEGORIES);
+
+/* Seed rows validated against the new schema — empty category is ALLOWED (test case) */
+const SEED: MasterItemRow[] = (MASTER_SEED as MasterItemRow[]).filter(
+  r => r && typeof r.id === 'number' && typeof r.en_desc === 'string'
+    && (r.erp_category === '' || MRO_ERP_CATS.has(r.erp_category)),
+);
+
+const isComplete = (r: MasterItemRow) => {
+  const enDesc = !!r.en_desc && r.en_desc.trim() !== '';
+  const enUom = !!r.en_uom && r.en_uom.trim() !== '';
+  const hasCategory = !!r.item_category && r.item_category.trim() !== '';
+  const hasErpCat = !!r.erp_category && r.erp_category.trim() !== '';
+  // Item dianggap incomplete jika salah satu field wajib kosong:
+  // 1. Item Description (EN)
+  // 2. UoM (EN)
+  // 3. Item Category / ERP Category
+  return enDesc && enUom && (hasCategory || hasErpCat);
+};
+
+export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang, theme, currentDept }) => {
+const [items, setItems] = useState<MasterItemRow[]>(() => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      // Validate cached rows are MRO-scope (v5 schema) and not old full-seed cache
+      if (Array.isArray(parsed) && parsed.length > 0
+        && typeof parsed[0]?.en_desc === 'string'
+        && parsed.every((r: MasterItemRow) => r.erp_category === '' || MRO_ERP_CATS.has(r.erp_category))) {
+        return parsed as MasterItemRow[];
+      }
+    }
+  } catch { /* fall through to seed */ }
+  return SEED.map(r => ({ ...r }));
+});
+
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); } catch { /* quota */ }
+    // Notify all other views in real time when master data changes
+    try { window.dispatchEvent(new Event('mro-master-updated')); } catch { /* ignore */ }
+    try { window.dispatchEvent(new CustomEvent('mro-master-items-updated')); } catch { /* ignore */ }
+  }, [items]);
+
+  const [query, setQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [itemCatFilter, setItemCatFilter] = useState<string>('ALL');
+  const [onlyIncomplete, setOnlyIncomplete] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedRowId, setSelectedRowId] = useState<number | null>(null);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [editForm, setEditForm] = useState<MasterItemRow | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  /* ===== RBAC: PMC hanya UPDATE; Admin juga boleh tambah/hapus; Guest read-only ===== */
+  const isAdminOnly = currentDept === 'ADMIN ONLY';
+  const canUpdate = currentDept === 'PMC' || isAdminOnly;
+  const canCreate = isAdminOnly;
+  const canDelete = isAdminOnly;
+
+  const filteredItems = useMemo(() => {
+    const q = query.toLowerCase().trim();
+    return items.filter(r => {
+      const matchQuery = !q
+        || (r.item_no || '').toLowerCase().includes(q)
+        || (r.en_desc || '').toLowerCase().includes(q)
+        || (r.cn_desc || '').toLowerCase().includes(q);
+      const matchCat = itemCatFilter === 'ALL' || r.item_category === itemCatFilter;
+      const matchIncomplete = !onlyIncomplete || !isComplete(r);
+      return matchQuery && matchCat && matchIncomplete;
+    });
+  }, [items, query, itemCatFilter, onlyIncomplete]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startRow = filteredItems.length === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const endRow = Math.min(safePage * pageSize, filteredItems.length);
+  const pagedResults = filteredItems.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  const triggerLoading = () => {
+    setIsLoading(true);
+    window.setTimeout(() => setIsLoading(false), 250);
+  };
+  const resetPage = () => setCurrentPage(1);
+
+  const handleOpenEdit = (row: MasterItemRow) => {
+    setEditForm({ ...row });
+    setIsEditOpen(true);
+  };
+
+  const handleSaveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editForm) return;
+    setIsSubmitting(true);
+    window.setTimeout(() => {
+      setItems(prev => prev.map(r => r.id === editForm.id
+        ? {
+            ...editForm,
+            // UPPERCASE marker: data yang sudah disimpan/diverifikasi PMC tampil kapital semua.
+            en_desc: (editForm.en_desc || '').toUpperCase().trim(),
+            cn_desc: (editForm.cn_desc || '').toUpperCase().trim(),
+            en_uom: (editForm.en_uom || '').toUpperCase().trim(),
+            cn_uom: (editForm.cn_uom || '').trim(),
+            hs_code: (editForm.hs_code || '').toUpperCase().trim(),
+            item_category: editForm.erp_category ? (mapErpToItemCategory(editForm.erp_category) || editForm.item_category) : '',
+          }
+        : r));
+      setIsSubmitting(false);
+      setIsEditOpen(false);
+      setEditForm(null);
+      setSelectedRowId(null);
+    }, 250);
+  };
+
+  const onErpChange = (val: string) => {
+    if (!editForm) return;
+    setEditForm({
+      ...editForm,
+      erp_category: val,
+      // kosongkan Item Category jika ERP Category dikosongkan (jangan fallback ke nilai lama)
+      item_category: val ? (mapErpToItemCategory(val) || '') : '',
+    });
+  };
+
+  /* ===== LABELS ===== */
+  const t = {
+    ID: {
+      title: 'Manajemen Master Data Item (PMC)', search: 'Cari Item no. / Deskripsi EN / CN...',
+      catLabel: 'Kategori Item', allOption: 'Semua / All', incompleteToggle: 'Data belum lengkap',
+      editBtn: 'Ubah', exportBtn: 'Export', showing: 'Menampilkan', of: 'dari', rows: 'Baris',
+      page: 'Hal.', show: 'Tampilkan', thParentNo: 'PARENT ITEM NO.', thItemNo: 'ITEM NO.', thEnDesc: 'ITEM DESCRIPTION', thCnDesc: 'CN DESCRIPTION',
+      thUom: 'UNIT (CN/EN)', thCat: 'ITEM CATEGORY', thHsNo: 'HS NO.', thErpCat: 'ERP CATEGORY', thStatus: 'STATUS', thPick: 'PILIH', incompleteBadge: 'Belum Lengkap',
+      editTitle: 'Update Master Data Item', itemNo: 'Item no.', enDesc: 'EN Description',
+      cnDesc: 'CN Description', uom: 'UoM', erpCat: 'ERP Category',
+      itemCatAuto: 'Item Category (otomatis)', hsNo: 'HS No.', isActive: 'Status',
+      cancel: 'Batal', save: 'Simpan', emptyRow: 'Tidak ada data master item sesuai filter.',
+      loading: 'Memuat data...', noCat: 'Tanpa kategori', readOnlyHint: 'Hanya PMC / Admin yang dapat mengubah data ini.',
+      autoTranslate: 'Auto-Translate',
+      autoMapUom: 'Auto-Map UoM',
+      translateSuccess: 'Penerjemahan berhasil diterapkan',
+      mapSuccess: 'UoM berhasil di-mapping',
+      mapOverride: 'EN UoM di-override (manual)',
+      active: 'Aktif',
+      inactive: 'Nonaktif',
+      parentNo: 'Parent Item No.',
+      uomLabel: 'Unit of Measure (CN/EN)',
+    },
+    EN: {
+      title: 'Item Master Management (PMC)', search: 'Search Item no. / EN / CN description...',
+      catLabel: 'Item Category', allOption: 'All', incompleteToggle: 'Data not complete',
+      editBtn: 'Edit', exportBtn: 'Export', showing: 'Showing', of: 'of', rows: 'Rows',
+      page: 'Page', show: 'Show', thParentNo: 'PARENT ITEM NO.', thItemNo: 'ITEM NO.', thEnDesc: 'ITEM DESCRIPTION', thCnDesc: 'CN DESCRIPTION',
+      thUom: 'Unit (CN/EN)', thCat: 'ITEM CATEGORY', thHsNo: 'HS No.', thErpCat: 'ERP Category', thStatus: 'STATUS', thPick: 'SELECT', incompleteBadge: 'Incomplete',
+      editTitle: 'Update Item Master Data', itemNo: 'Item no.', enDesc: 'EN Description',
+      cnDesc: 'CN Description', uom: 'UoM', erpCat: 'ERP Category',
+      itemCatAuto: 'Item Category (auto)', hsNo: 'HS No.', isActive: 'Status',
+      cancel: 'Cancel', save: 'Save', emptyRow: 'No master item data matches the filter.',
+      loading: 'Loading data...', noCat: 'No category', readOnlyHint: 'Only PMC / Admin can modify this data.',
+      autoTranslate: 'Auto Translate',
+      autoMapUom: 'Auto-Map UoM',
+      translateSuccess: 'Translation applied',
+      mapSuccess: 'UoM mapped successfully',
+      mapOverride: 'EN UoM overridden (manual)',
+      active: 'Active',
+      inactive: 'Inactive',
+      parentNo: 'Parent Item No.',
+      uomLabel: 'Unit of Measure (CN/EN)',
+    },
+    CN: {
+      title: '物料主数据管理 (PMC)', search: '搜索物料编号 / 中英文描述...',
+      catLabel: '物料类别', allOption: '全部', incompleteToggle: '数据不完整',
+      editBtn: '编辑', exportBtn: '导出', showing: '显示', of: '共', rows: '行',
+      thParentNo: '上级物料编号', thItemNo: '物料编号', thEnDesc: '物料描述',
+      thUom: '单位 (CN/EN)', thCat: '物料类别', thHsNo: 'HS 编码', thErpCat: 'ERP 类别', thStatus: '状态', thPick: '选择', incompleteBadge: '未完整',
+      editTitle: '更新物料主数据', itemNo: '物料编号', enDesc: '英文描述',
+      cnDesc: '中文描述', uom: '英文单位', erpCat: 'ERP 类别',
+      itemCatAuto: '物料类别 (自动)', hsNo: 'HS 编码', isActive: '状态',
+      cancel: '取消', save: '保存', emptyRow: '没有符合筛选条件的物料主数据。',
+      loading: '加载数据中...', noCat: '无类别', readOnlyHint: '仅 PMC / 管理员可修改数据。',
+      autoTranslate: '自动翻译',
+      autoMapUom: '自动映射',
+      translateSuccess: '翻译已应用',
+      mapSuccess: '单位已成功映射',
+      mapOverride: 'EN 单位已覆盖 (手动)',
+      active: '活跃',
+      inactive: '非活跃',
+      parentNo: '上级物料编号',
+      uomLabel: '计量单位 (CN/EN)',
+    },
+  }[lang];
+
+  const isDark = theme === 'dark';
+  const fieldCls = 'w-full rounded-xl px-3 py-2 text-sm border outline-none focus:ring-2 focus:ring-blue-500 transition-all';
+  const fieldStyle: React.CSSProperties = {
+    backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)',
+  };
+  const readOnlyStyle: React.CSSProperties = {
+    backgroundColor: isDark ? '#262626' : '#f1f5f9', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)',
+  };
+
+  const catLabelText = (code: string, lg: 'ID' | 'EN' | 'CN', withRef: boolean) => {
+    const c = ITEM_CATEGORY_LABELS[code];
+    if (!c) return '-';
+    return withRef ? `${c.ref} - ${c[lg]}` : c[lg];
+  };
+
+  const catOptions = Object.keys(ITEM_CATEGORY_LABELS)
+    .map(code => ({
+      value: code,
+      label: `${ITEM_CATEGORY_LABELS[code].ref} - ${ITEM_CATEGORY_LABELS[code][lang]}`,
+    }));
+
+  const handleExport = () => {
+    const header = ['Item No.', 'EN Description', 'CN Description', 'UoM (CN/EN)', 'Item Category', 'ERP Category', 'HS No', 'Status'];
+    const rows = filteredItems.map(r => [
+      r.item_no, r.en_desc, r.cn_desc, `${r.cn_uom || ''} / ${r.en_uom || ''}`,
+      r.item_category ? catLabelText(r.item_category, 'EN', true) : '',
+      r.erp_category, r.hs_code, r.is_active ? 'Active' : 'Inactive',
+    ]);
+    const csv = [header, ...rows]
+      .map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `master-items-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 2500);
+  };
+
+  const uomDisplay = (r: MasterItemRow) => {
+    const cn = r.cn_uom || '';
+    const en = r.en_uom || '';
+    if (!cn && !en) return '—';
+    if (cn && en) return `${cn} / ${en}`;
+    if (cn) return cn;
+    return en || '—';
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* ===== HEADER: tanpa tombol Tambah / Hapus di tabel, hanya Export ===== */}
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+        <h2 className="text-xl font-bold" style={{ color: 'var(--color-text-primary)' }}>{t.title}</h2>
+          <div className="flex items-center gap-2 w-full md:w-auto justify-end">
+            <button
+              type="button"
+              onClick={handleExport}
+              className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold border transition-all shadow-sm active:scale-95"
+              style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-primary)', backgroundColor: 'var(--color-bg-card)' }}
+            >
+              <Download size={16} /> {t.exportBtn}
+            </button>
+            {canUpdate && (
+              <button
+                type="button"
+                disabled={!selectedRowId}
+                onClick={() => { const row = items.find(r => r.id === selectedRowId); if (row) handleOpenEdit(row); }}
+                className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold text-white shadow-lg shadow-blue-500/20 transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                style={{ backgroundColor: '#0284C7' }}
+                title={t.editBtn}
+              >
+                <Edit size={16} /> {t.editBtn}
+              </button>
+            )}
+          </div>
+      </div>
+
+      {/* ===== FILTER ===== */}
+      <div
+        className="rounded-2xl border p-4 flex flex-col lg:flex-row items-stretch lg:items-center gap-3 shadow-sm"
+        style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}
+      >
+        <label
+          className="flex items-center gap-2 cursor-pointer select-none text-sm px-3 py-2.5 rounded-xl border shrink-0"
+          style={{ borderColor: 'var(--color-border)', backgroundColor: isDark ? 'rgba(38,38,38,0.6)' : '#f8fafc' }}
+        >
+          <input
+            type="checkbox"
+            checked={onlyIncomplete}
+            onChange={e => { setOnlyIncomplete(e.target.checked); resetPage(); triggerLoading(); }}
+            className="w-4 h-4 accent-blue-600"
+          />
+          <span className="font-semibold whitespace-nowrap" style={{ color: 'var(--color-text-primary)' }}>{t.incompleteToggle}</span>
+        </label>
+
+        <div className="relative flex-grow">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-50" />
+          <input
+            type="text"
+            value={query}
+            onChange={e => { setQuery(e.target.value); resetPage(); triggerLoading(); }}
+            placeholder={t.search}
+            className="w-full rounded-xl pl-9 pr-3 py-2.5 text-sm border outline-none focus:ring-2 focus:ring-blue-500"
+            style={fieldStyle}
+          />
+        </div>
+
+        <select
+          value={itemCatFilter}
+          onChange={e => { setItemCatFilter(e.target.value); resetPage(); triggerLoading(); }}
+          className="rounded-xl px-3 py-2.5 text-sm border outline-none min-w-[240px] focus:ring-2 focus:ring-blue-500"
+          style={fieldStyle}
+        >
+          <option value="ALL">{t.catLabel}: {t.allOption}</option>
+          {catOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      </div>
+
+      {/* ===== PAGINATION (atas tabel) ===== */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
+        <div className="font-mono text-[11px]">
+          {t.showing}{' '}
+          <span className="font-bold" style={{ color: isDark ? '#93c5fd' : '#2563eb' }}>{startRow} - {endRow}</span>
+          {' '}{t.of} {filteredItems.length}
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold">
+            <span>{lang === 'ID' ? 'Tampilkan' : lang === 'CN' ? '显示' : 'Show'}</span>
+            <select
+              value={pageSize}
+              onChange={e => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
+              className="rounded px-1.5 py-0.5 border text-xs outline-none focus:ring-1 focus:ring-blue-500"
+              style={fieldStyle}
+            >
+              {([25, 50, 100, 500, 1000, 2000, 5000].map(s => <option key={s} value={s}>{s}</option>))}
+            </select>
+            <span>{t.rows}</span>
+          </div>
+          <div className="flex items-center border rounded overflow-hidden" style={{ borderColor: 'var(--color-border)' }}>
+            <button type="button" onClick={() => setCurrentPage(Math.max(1, safePage - 1))} disabled={safePage === 1} className="px-2 py-1.5 disabled:opacity-30 border-r" style={{ borderColor: 'var(--color-border)' }}>
+              <ChevronLeft size={14} />
+            </button>
+            <div className="px-3 py-1.5 text-[11px] font-bold" style={{ color: 'var(--color-text-primary)' }}>{safePage} {t.page} {totalPages}</div>
+            <button type="button" onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))} disabled={safePage >= totalPages} className="px-2 py-1.5 disabled:opacity-30 border-l" style={{ borderColor: 'var(--color-border)' }}>
+              <ChevronRight size={14} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ===== TABLE ===== */}
+      <div className="relative overflow-x-auto rounded-xl border shadow-sm" style={{ borderColor: isDark ? '#262626' : '#e2e8f0', backgroundColor: 'var(--color-bg-card)' }}>
+        {isLoading && (
+          <div className={`absolute inset-0 z-20 flex items-center justify-center backdrop-blur-[1px] ${isDark ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
+            <SquareLoader label={t.loading} />
+          </div>
+        )}
+
+        <table className="w-full text-left border-collapse min-w-[1000px] text-[11px]">
+          <thead className="text-[11px] font-bold uppercase tracking-wider bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100">
+            <tr>
+              <th className="px-3 py-3.5 text-center whitespace-nowrap w-14">{t.thPick}</th>
+              <th className="px-3 py-3.5 text-left whitespace-nowrap">{t.thItemNo}</th>
+              <th className="px-3 py-3.5 text-left min-w-[300px]">{t.thEnDesc}</th>
+              <th className="px-3 py-3.5 text-left whitespace-nowrap">{t.thUom}</th>
+              <th className="px-3 py-3.5 text-left whitespace-nowrap">{t.thCat}</th>
+              <th className="px-3 py-3.5 text-left whitespace-nowrap">{t.thHsNo}</th>
+              <th className="px-3 py-3.5 text-left whitespace-nowrap">{t.thErpCat}</th>
+              <th className="px-3 py-3.5 text-center whitespace-nowrap">{t.thStatus}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
+            {pagedResults.length > 0 ? pagedResults.map(r => {
+              const complete = isComplete(r);
+                            const isIncomplete = (!r.en_desc || !r.en_desc.trim()) ||
+                                                 (!r.en_uom || !r.en_uom.trim()) ||
+                                                 (!r.item_category || !r.item_category.trim());
+                            const cat = ITEM_CATEGORY_LABELS[r.item_category];
+                            const isSelected = selectedRowId === r.id;
+
+              return (
+                <tr
+                  key={r.id}
+                  onClick={() => canUpdate && setSelectedRowId(r.id)}
+                  className={`cursor-pointer transition-colors ${
+                    isSelected
+                      ? (isDark ? 'bg-blue-900/30' : 'bg-blue-50')
+                      : (isDark ? 'hover:bg-neutral-800/50' : 'hover:bg-slate-50')
+                  }`}
+                  style={{ cursor: canUpdate ? 'pointer' : 'default' }}
+                >
+                  <td className="px-3 py-3.5 text-center align-middle" onClick={e => e.stopPropagation()}>
+                    <input
+                      type="radio"
+                      name="mm-pick"
+                      checked={isSelected}
+                      onChange={() => canUpdate && setSelectedRowId(r.id)}
+                      className="w-4 h-4 cursor-pointer accent-blue-600"
+                      title={t.thPick}
+                      disabled={!canUpdate}
+                    />
+                  </td>
+                  <td className="px-3 py-3.5 text-left whitespace-nowrap align-middle font-mono font-bold text-blue-600">
+                    {r.item_no}
+                  </td>
+                  <td className="px-3 py-3.5 text-left min-w-[300px] align-middle">
+                    <div>
+                      <span className={r.en_desc ? 'font-semibold block' : 'text-red-500 font-semibold italic block'}>
+                        {r.en_desc || '— [EN] belum diisi —'}
+                      </span>
+                      <span className={`block text-[10px] ${r.cn_desc ? 'opacity-80' : 'opacity-40'}`}>
+                        {r.cn_desc || '—'}
+                        {!complete && r.cn_desc && <span className="text-[9px] opacity-60 ml-1">[Mandarin]</span>}
+                      </span>
+                    </div>
+                    {!complete && (
+                      <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-500/10 text-red-500 border border-red-500/20">
+                        <AlertTriangle size={10} /> {t.incompleteBadge}
+                        {(!r.en_desc || !r.en_desc.trim()) && ' [EN Desc]'}
+                        {(!r.en_uom || !r.en_uom.trim()) && ' [EN UoM]'}
+                        {(!r.item_category || !r.item_category.trim()) && ' [Category]'}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-3 py-3.5 text-center whitespace-nowrap align-middle font-mono font-semibold">
+                    {uomDisplay(r)}
+                  </td>
+                  <td className="px-3 py-3.5 text-left whitespace-nowrap align-middle">
+                    {r.item_category ? (
+                      <span className="inline-flex flex-col leading-tight">
+                        <span className="font-bold" style={{ color: isDark ? '#93c5fd' : '#1d4ed8' }}>{cat.ref} - {cat.EN}</span>
+                        <span className="text-[10px] opacity-70">{cat.CN}</span>
+                      </span>
+                    ) : (
+                      <span className="text-red-500 font-medium">— [Category] belum diisi —</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-3.5 text-left whitespace-nowrap align-middle">
+                    {r.hs_code || '—'}
+                  </td>
+                  <td className="px-3 py-3.5 text-left whitespace-nowrap align-middle">
+                    {r.erp_category || '—'}
+                  </td>
+                  <td className="px-3 py-3.5 text-center whitespace-nowrap align-middle">
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${r.is_active ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' : 'bg-neutral-500/10 text-neutral-500 border border-neutral-500/20'}`}>
+                      {r.is_active ? t.active : t.inactive}
+                    </span>
+                  </td>
+                </tr>
+              );
+            }) : (
+              <tr><td colSpan={8} className="px-4 py-6 text-center opacity-50">{t.emptyRow}</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {!canUpdate && (
+        <p className="text-[11px] opacity-60 px-1">{t.readOnlyHint}</p>
+      )}
+
+      {/* ===== MODAL UPDATE ONLY ===== */}
+      {isEditOpen && editForm && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 overflow-y-auto bg-black/60" data-theme={theme}>
+          <div
+            className="w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden rounded-2xl shadow-2xl border"
+            style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
+          >
+            <div className="shrink-0 flex items-center justify-between gap-2 px-6 py-4 border-b" style={{ borderColor: 'var(--color-border)' }}>
+              <h3 className="text-base font-bold flex items-center gap-2" style={{ color: '#0284C7' }}>
+                <Edit size={18} /> {t.editTitle}
+              </h3>
+              <button type="button" onClick={() => { setIsEditOpen(false); setEditForm(null); setSelectedRowId(null); }} className="p-1 rounded-lg hover:opacity-70" style={{ color: 'var(--color-text-secondary)' }}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {/* ==== LEFT COLUMN ==== */}
+                <div className="space-y-4">
+                  {/* Item No — read-only */}
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--color-text-secondary)' }}>{t.itemNo}</label>
+                    <input type="text" readOnly value={editForm.item_no} className={fieldCls + ' font-mono font-bold'} style={readOnlyStyle} />
+                  </div>
+
+                  {/* Item Description (CN) */}
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--color-text-secondary)' }}>{t.cnDesc}</label>
+                    <textarea rows={3} value={editForm.cn_desc} onChange={e => setEditForm({ ...editForm, cn_desc: e.target.value })} className={fieldCls + ' resize-y'} style={fieldStyle} />
+                  </div>
+
+                  {/* Item Description (EN) + Auto-Translate link */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>{t.enDesc}</label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cn = editForm.cn_desc || '';
+                          if (cn.trim()) {
+                            // First try suggested clean English translation
+                            const orig = items.find(r => r.id === editForm.id);
+                            let mapped = (orig as any)?.en_desc_suggested?.trim() || '';
+                            if (!mapped || /[\u4e00-\u9fff]/.test(mapped)) {
+                              mapped = translateCnToEn(cn);
+                            }
+                            // Guarantee no CJK remains (spec: [\u4e00-\u9fa5] must be empty)
+                            const clean = mapped.replace(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g, '').trim();
+                            if (clean && clean !== (editForm.en_desc || '')) {
+                              setEditForm({ ...editForm, en_desc: clean });
+                              showToast(t.translateSuccess);
+                            } else if (!hasUntranslatedCjk(cn)) {
+                              showToast('Tidak ada teks Mandarin yang terdeteksi untuk diterjemahkan');
+                            } else {
+                              setEditForm({ ...editForm, en_desc: clean || 'Description' });
+                              showToast(t.translateSuccess);
+                            }
+                          } else {
+                            showToast('CN Description kosong, tidak bisa diterjemahkan');
+                          }
+                        }}
+                        className="text-blue-500 hover:underline text-xs cursor-pointer"
+                      >
+                        {t.autoTranslate}
+                      </button>
+                    </div>
+                    <textarea rows={3} value={editForm.en_desc} onChange={e => setEditForm({ ...editForm, en_desc: e.target.value })} className={fieldCls + ' resize-y'} style={fieldStyle} />
+                  </div>
+                </div>
+
+                {/* ==== RIGHT COLUMN ==== */}
+                <div className="space-y-4">
+                  {/* UoM (CN) & UoM (EN) + Auto-Map link */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>{t.uomLabel}</label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cn = (editForm.cn_uom || '').trim();
+                          const en = (editForm.en_uom || '').trim().toUpperCase();
+                          if (!cn && !en) {
+                            showToast('CN UoM / EN UoM kosong, tidak bisa auto-map');
+                            return;
+                          }
+                          // Bidirectional: if CN filled, map to EN; else if EN filled, map to CN
+                          if (cn) {
+                            const mappedEn = mapToStandardUom(cn);
+                            if (mappedEn && mappedEn !== en) {
+                              setEditForm({ ...editForm, en_uom: mappedEn });
+                              showToast(t.mapSuccess);
+                            } else {
+                              showToast(t.mapOverride);
+                            }
+                          } else if (en) {
+                            // Reverse map EN -> CN using standard reference
+                            const cnMap = mapEnToStandardCn(en);
+                            if (cnMap && cnMap !== cn) {
+                              setEditForm({ ...editForm, cn_uom: cnMap });
+                              showToast(t.mapSuccess);
+                            } else {
+                              showToast(t.mapOverride);
+                            }
+                          }
+                        }}
+                        className="text-blue-500 hover:underline text-xs cursor-pointer"
+                      >
+                        {t.autoMapUom}
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase tracking-wider mb-1 opacity-70" style={{ color: 'var(--color-text-secondary)' }}>CN</label>
+                        <input type="text" value={editForm.cn_uom} onChange={e => setEditForm({ ...editForm, cn_uom: e.target.value })} className={fieldCls + ' font-mono'} style={fieldStyle} />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase tracking-wider mb-1 opacity-70" style={{ color: 'var(--color-text-secondary)' }}>EN</label>
+                        <input 
+                          type="text" 
+                          list="uom-options" 
+                          value={editForm.en_uom} 
+                          onChange={e => setEditForm({ ...editForm, en_uom: e.target.value.toUpperCase() })} 
+                          className={fieldCls + ' font-mono'} 
+                          style={fieldStyle} 
+                        />
+                        <datalist id="uom-options">
+                          {UOM_OPTIONS.map(opt => <option key={opt.value} value={opt.value} label={opt.label} />)}
+                        </datalist>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ERP Category */}
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--color-text-secondary)' }}>{t.erpCat}</label>
+                    <select value={editForm.erp_category} onChange={e => onErpChange(e.target.value)} className={fieldCls} style={fieldStyle}>
+                      <option value="">-- {lang === 'ID' ? 'Pilih' : lang === 'CN' ? '选择' : 'Select'} ERP Category --</option>
+                      {ERP_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+
+                  {/* Item Category — auto, read-only */}
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--color-text-secondary)' }}>{t.itemCatAuto}</label>
+                    <input type="text" readOnly value={editForm.item_category ? `${catLabelText(editForm.item_category, lang, true)} · ${ITEM_CATEGORY_LABELS[editForm.item_category]?.CN ?? ''}` : '—'} placeholder="—" className={fieldCls + ' opacity-80 font-semibold'} style={readOnlyStyle} />
+                  </div>
+
+                  {/* HS No. (Optional) */}
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--color-text-secondary)' }}>{t.hsNo}</label>
+                    <input type="text" value={editForm.hs_code} onChange={e => setEditForm({ ...editForm, hs_code: e.target.value })} className={fieldCls + ' font-mono'} style={fieldStyle} />
+                  </div>
+
+                  {/* Toggle Is Active */}
+                  <div className="flex items-center justify-between rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--color-border)', backgroundColor: isDark ? 'rgba(38,38,38,0.5)' : '#f8fafc' }}>
+                    <span className="text-sm font-bold">{t.isActive}</span>
+                    <label className="relative inline-flex items-center cursor-pointer select-none">
+                      <input type="checkbox" checked={editForm.is_active} onChange={e => setEditForm({ ...editForm, is_active: e.target.checked })} className="sr-only peer" />
+                      <div className="w-10 h-6 bg-neutral-300 rounded-full peer dark:bg-neutral-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:border-gray-300 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600" />
+                      <span className="ml-2 text-xs font-bold" style={{ color: editForm.is_active ? '#10b981' : 'var(--color-text-secondary)' }}>
+                        {editForm.is_active ? t.active : t.inactive}
+                      </span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              {/* Toast notification */}
+              {toast && (
+                <div className="fixed bottom-4 right-4 z-50 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-lg animate-in slide-in-from-bottom-2" style={{ backgroundColor: '#0284C7' }}>
+                  {toast}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-3 pt-4 border-t" style={{ borderColor: 'var(--color-border)' }}>
+                <button
+                  type="button"
+                  onClick={() => { setIsEditOpen(false); setEditForm(null); setSelectedRowId(null); }}
+                  className="px-5 py-2.5 rounded-xl text-xs font-bold border transition-all"
+                  style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-secondary)' }}
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="px-8 py-2.5 rounded-xl text-xs font-bold text-white shadow-lg shadow-blue-500/20 transition-all active:scale-95 disabled:opacity-60"
+                  style={{ backgroundColor: '#0284C7' }}
+                >
+                  {isSubmitting ? '...' : t.save}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default ItemMasterManagement;

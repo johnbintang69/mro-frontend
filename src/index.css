@@ -1,0 +1,179 @@
+/* =====================
+   Tailwind CSS v4 Entry Point
+   Pastikan file ini diimport oleh main.tsx (biasanya via import './index.css')
+   ===================== */
+
+@import "tailwindcss";
+
+/* Map Tailwind `dark:` variant to the app's data-theme toggle (not OS preference) */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* =====================
+   Theme Configuration (Tailwind v4)
+   ===================== */
+
+@theme {
+  --color-bg-page: #F3F4F6;
+  --color-bg-card: #FFFFFF;
+  --color-border: #D1D5DB;
+  --color-text-primary: #1F2937;
+  --color-text-secondary: #6B7280;
+  --color-primary: #2563EB;
+  --color-primary-hover: #1D4ED8;
+  --color-primary-active: #1E40AF;
+  --color-danger: #DC2626;
+  --color-danger-hover: #B91C1C;
+  --color-success: #16A34A;
+  --color-warning: #D97706;
+  --color-focus: #2563EB;
+  --color-disabled-bg: #9CA3AF;
+  --color-disabled-text: #6B7280;
+  --color-hover-row: #F9FAFB;
+  --color-overlay: rgba(0, 0, 0, 0.4);
+  --color-scrollbar-thumb: #D1D5DB;
+  --color-scrollbar-track: #F3F4F6;
+  --font-ui: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  --font-mono: JetBrains Mono, ui-monospace, SF Mono, monospace;
+}
+
+/* Dark mode - aktif saat [data-theme="dark"] */
+[data-theme="dark"] {
+  --color-bg-page: #020617;
+  --color-bg-card: #18181B;
+  --color-border: #3F3F46;
+  --color-text-primary: #F9FAFB;
+  --color-text-secondary: #71717A;
+  --color-primary: #60A5FA;
+  --color-primary-hover: #3B82F6;
+  --color-primary-active: #2563EB;
+  --color-danger: #F87171;
+  --color-danger-hover: #EF4444;
+  --color-success: #34D399;
+  --color-warning: #FBBF24;
+  --color-focus: #60A5FA;
+  --color-disabled-bg: #52525B;
+  --color-disabled-text: #6B7280;
+  --color-hover-row: #3F3F46;
+}
+
+/* =====================
+   Base styles
+   ===================== */
+@layer base {
+  html {
+    background-color: var(--color-bg-page);
+    font-family: var(--font-ui);
+    color: var(--color-text-primary);
+  }
+
+  body {
+    @apply antialiased;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  table tbody tr:hover {
+    background-color: var(--color-hover-row);
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--color-scrollbar-thumb);
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-track {
+    background-color: var(--color-scrollbar-track);
+  }
+
+  /* Theme transition helper — aktifkan dengan <html class="theme-transitioning"> */
+  html.theme-transitioning,
+  html.theme-transitioning *,
+  html.theme-transitioning *::before,
+  html.theme-transitioning *::after {
+    transition-property: background-color, border-color, color, fill, stroke, box-shadow, transform, opacity, left, top, right, bottom !important;
+    transition-duration: 300ms !important;
+    transition-timing-function: ease !important;
+  }
+}
+
+/* =====================
+   Component styles
+   ===================== */
+@layer components {
+  .card, .modal, .dialog {
+    background-color: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    color: var(--color-text-primary);
+  }
+
+  .btn-primary,
+  button.primary {
+    @apply text-slate-950 font-medium rounded-lg px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2;
+    background-color: var(--color-primary);
+  }
+  .btn-primary:hover,
+  button.primary:hover {
+    background-color: var(--color-primary-hover);
+  }
+  .btn-primary:active,
+  button.primary:active {
+    background-color: var(--color-primary-active);
+  }
+
+  .btn-danger,
+  button.danger {
+    @apply text-slate-950 font-medium rounded-lg px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2;
+    background-color: var(--color-danger);
+  }
+  .btn-danger:hover,
+  button.danger:hover {
+    background-color: var(--color-danger-hover);
+  }
+
+  .btn-success,
+  button.success {
+    @apply text-slate-950 font-medium rounded-lg px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2;
+    background-color: var(--color-success);
+  }
+
+  .btn-warning,
+  button.warning {
+    @apply text-slate-950 font-medium rounded-lg px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2;
+    background-color: var(--color-warning);
+  }
+
+  .btn-secondary,
+  button.secondary {
+    @apply text-slate-900 font-medium rounded-lg px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2;
+    background-color: #E5E7EB;
+  }
+  .btn-secondary:hover,
+  button.secondary:hover {
+    background-color: #D1D5DB;
+  }
+
+  input, select, textarea {
+    @apply rounded-lg px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2;
+    border: 1px solid var(--color-border);
+    background-color: var(--color-bg-card);
+    color: var(--color-text-primary);
+  }
+
+  button:disabled,
+  input:disabled, select:disabled, textarea:disabled {
+    @apply opacity-50 cursor-not-allowed;
+    background-color: var(--color-disabled-bg);
+    color: var(--color-disabled-text);
+  }
+
+  .badge-success { @apply bg-emerald-100 text-emerald-800; }
+  .badge-danger { @apply bg-rose-100 text-rose-800; }
+  .badge-warning { @apply bg-amber-100 text-amber-800; }
+  .badge-info { @apply bg-cyan-100 text-cyan-800; }
+}

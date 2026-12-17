@@ -1,0 +1,466 @@
+export type Department = string;
+
+export const DEPARTMENTS: string[] = [
+  'CELL-EQUIPMENT',
+  'CELL QUALITY',
+  'CUSTOMS',
+  'EHS',
+  'FACILITY',
+  'FINANCE',
+  'GA',
+  'HRGA',
+  'HRGS',
+  'IT',
+  'LEGAL',
+  'MODULE-EQUIPMENT',
+  'MODULE-QUALITY',
+  'PMC',
+  'PLANNING',
+  'PMC-CELL',
+  'PMC-MODULE',
+  'PROCUREMENT',
+  'SALES',
+  'WAREHOUSE',
+  'ADMIN ONLY',
+];
+
+export type ScrapStatus = string;
+
+export const SCRAP_CATEGORIES: string[] = ['Metal', 'Plastic', 'Paper', 'Wood', 'Glass', 'In use'];
+
+export interface MasterItem {
+  code: string;
+  category: string;
+  uom: string;
+  availQty: number;
+  warehouse: string;
+  lots: string[];
+  lotControlled: boolean;
+  initialStock: number;
+  nameEN: string;
+  nameCN: string;
+  nameID: string;
+  descriptionID: string;
+  descriptionEN: string;
+  descriptionCN: string;
+  cn_uom?: string;
+  en_uom?: string;
+  erp_category?: string;
+  item_category?: string;
+  hs_code?: string;
+  is_active?: boolean;
+  item_no?: string;
+  item_no_src?: string;
+}
+
+export interface MroRecord {
+  id: number;
+  dept: string;
+  issuedNo: string;
+  date: string;
+  itemNo: string;
+  uom: string;
+  qty: number;
+  applicant: string;
+  location: string;
+  status: string;
+  createdAtMs: number;
+  outboundValidated?: boolean;
+  outboundValidatedBy?: string;
+  outboundValidatedAt?: string;
+  [key: string]: any;
+}
+
+import masterItemsRawData from '../data/masterItemsDummy.json';
+
+const masterItemsRaw = masterItemsRawData as any[];
+
+/** Map any raw row (seed JSON / PMC-saved array row) into a MasterItem. */
+function mapRawToMasterItem(raw: any): MasterItem {
+  const itemNo = raw.item_no || raw.itemNo || raw.code || '';
+  // Prefer PMC-verified item_category for display, fall back to erp_category.
+  const category = raw.item_category || raw.erp_category || '— [Category] belum diisi —';
+  // [EN] must come from en_desc only — never fall back to CN/mandarin text.
+  const nameEN = raw.en_desc ?? raw.nameEN ?? raw.descriptionEN ?? '';
+  const nameCN = raw.cn_desc ?? raw.nameCN ?? raw.descriptionCN ?? '';
+  const uom = raw.en_uom || raw.uom || raw.cn_uom || 'PCS';
+  const lots = Array.isArray(raw.lots) && raw.lots.length
+    ? raw.lots
+    : ['LOT-' + itemNo + '-001', 'LOT-' + itemNo + '-002'];
+  return {
+    code: itemNo,
+    category,
+    uom,
+    availQty: typeof raw.availQty === 'number' ? raw.availQty : 100,
+    warehouse: raw.warehouse || 'TMAI-001',
+    lots,
+    lotControlled: raw.lotControlled !== undefined ? !!raw.lotControlled : true,
+    initialStock: typeof raw.initialStock === 'number' ? raw.initialStock : 100,
+    nameEN,
+    nameCN,
+    nameID: nameEN,
+    descriptionID: nameEN,
+    descriptionEN: nameEN,
+    descriptionCN: nameCN,
+    cn_uom: raw.cn_uom,
+    en_uom: raw.en_uom,
+    erp_category: raw.erp_category,
+    item_category: raw.item_category,
+    hs_code: raw.hs_code,
+    is_active: raw.is_active,
+    item_no: raw.item_no || itemNo,
+    item_no_src: raw.item_no_src,
+  };
+}
+
+/**
+ * Normalize any stored master-item payload (array saved by ItemMasterManagement,
+ * or object saved by older mroApi seeds) into a Record keyed by item_no.
+ */
+export function normalizeMasterItems(data: any): Record<string, MasterItem> {
+  if (!data) return {};
+  if (Array.isArray(data)) {
+    const acc: Record<string, MasterItem> = {};
+    for (const raw of data) {
+      if (!raw) continue;
+      const itemNo = raw.item_no || raw.itemNo || raw.code;
+      if (!itemNo) continue;
+      acc[itemNo] = mapRawToMasterItem(raw);
+    }
+    return acc;
+  }
+  if (typeof data === 'object') {
+    const acc: Record<string, MasterItem> = {};
+    for (const [key, raw] of Object.entries<any>(data)) {
+      if (!raw || typeof raw !== 'object') continue;
+      const itemNo = raw.item_no || raw.itemNo || raw.code || key;
+      acc[itemNo] = mapRawToMasterItem({ ...raw, item_no: itemNo });
+    }
+    return acc;
+  }
+  return {};
+}
+
+export const MASTER_ITEMS: Record<string, MasterItem> = masterItemsRaw.reduce((acc, raw) => {
+  const item = mapRawToMasterItem(raw);
+  acc[item.code] = item;
+  return acc;
+}, {} as Record<string, MasterItem>);
+
+export const MASTER_ITEMS_ACTIVE: Record<string, MasterItem> = Object.fromEntries(
+  Object.entries(MASTER_ITEMS).filter(([_, item]) => item.is_active)
+);
+
+/**
+ * "Lengkap & Siap Pakai": is_active true, en_desc filled, item_category filled,
+ * and en_uom/cn_uom filled. Only these items are selectable by non-PMC departments.
+ */
+export function isMasterItemComplete(item: MasterItem | null | undefined): boolean {
+  if (!item) return false;
+  if (item.is_active !== true) return false;
+
+  const enDesc = String(item.nameEN ?? item.descriptionEN ?? '').trim();
+  const category = String(item.item_category ?? item.category ?? '').trim();
+  const enUom = String(item.en_uom ?? item.uom ?? '').trim();
+  const cnUom = String(item.cn_uom ?? '').trim();
+  const erpCat = String(item.erp_category ?? '').trim();
+
+  const containsBelum = (v: string) => v.includes('belum diisi');
+
+  // en_desc not empty and not containing "belum diisi"
+  if (enDesc === '' || containsBelum(enDesc)) return false;
+
+  // item_category not empty and not containing "belum diisi"
+  if (category === '' || containsBelum(category)) return false;
+
+  // en_uom / cn_uom not empty
+  if (enUom === '' && cnUom === '') return false;
+
+  // erp_category not empty and not "—"
+  if (erpCat === '' || erpCat === '—') return false;
+
+  return true;
+}
+
+/** Filter a master map down to items that are complete & active. */
+export function onlyCompleteActive(items: Record<string, MasterItem>): Record<string, MasterItem> {
+  return Object.fromEntries(Object.entries(items).filter(([, it]) => isMasterItemComplete(it)));
+}
+
+const APPLICANTS: Record<string, string[]> = {
+  'CELL-EQUIPMENT': ['Rizky Pratama', 'Andi Wijaya', 'Fajar Nugroho'],
+  'CELL QUALITY': ['Dwi Lestari', 'Sri Wahyuni', 'Nur Aisyah'],
+  'CUSTOMS': ['Hendra Gunawan', 'Yulianto Putra', 'Rina Kartika'],
+  'EHS': ['Bambang Suryono', 'Ika Puspita', 'Agus Salim'],
+  'FACILITY': ['Ahmad Fauzi', 'Dedi Setiawan', 'Wahyu Hidayat'],
+  'FINANCE': ['Siti Fauziyah', 'Rudi Hartono', 'Dewi Anjani'],
+  'GA': ['Rian Saputra', 'Maya Sari', 'Indra Kusuma'],
+  'HRGA': ['Putri Handayani', 'Ayu Lestari', 'Dian Pratiwi'],
+  'HRGS': ['Hendra Saputra', 'Rina Marlina', 'Teguh Prasetyo'],
+  'IT': ['Bintang Ilham Kurniawan', 'Hardi Sukoco', 'Rizky Ramadhan'],
+  'LEGAL': ['Dewi Sartika', 'Agung Prakoso', 'Nina Kurnia'],
+  'MODULE-EQUIPMENT': ['Arif Rahman', 'Dimas Aditya', 'Yusuf Maulana'],
+  'MODULE-QUALITY': ['Lina Marlina', 'Fitri Handayani', 'Sari Dewi'],
+  'PMC': ['Bintang Ilham Kurniawan', 'Hardi Sukoco', 'Ahmad Fauzi', 'Rizky Pratama'],
+  'PLANNING': ['Eko Prasetyo', 'Wulan Sari', 'Adi Nugroho'],
+  'PMC-CELL': ['Fajar Hidayat', 'Rian Pratama', 'Bagus Setiawan'],
+  'PMC-MODULE': ['Rizal Fauzi', 'Doni Saputra', 'Adit Prakoso'],
+  'PROCUREMENT': ['Fajar Sidik', 'Desi Ratnasari', 'Iwan Kurnia'],
+  'SALES': ['Maya Putri', 'Nanda Pratama', 'Rizki Amelia'],
+  'WAREHOUSE': ['Susanto Wijaya', 'Yanto Susilo', 'Rizal Maulana'],
+  'ADMIN ONLY': ['System Admin'],
+};
+
+export function getApplicants(activeDept: string): string[] {
+  const key = (activeDept || '').trim().toUpperCase();
+  return APPLICANTS[key] || APPLICANTS['PMC'] || [];
+}
+
+/**
+ * Dynamic available quantity for a given item.
+ * initialStock comes from master item (fallback 100). Subtracts sum of qty
+ * from all MRO records with the same itemNo. Optional excludeRecordId for edit mode.
+ */
+export function getAvailableQty(
+  itemNo: string,
+  records: MroRecord[],
+  masterItems: Record<string, MasterItem>,
+  excludeRecordId?: number
+): number {
+  const master = masterItems[itemNo];
+  const initialStock = master?.initialStock ?? master?.availQty ?? 100;
+  let totalIssued = 0;
+  for (const r of records) {
+    if (r.itemNo === itemNo && (!excludeRecordId || r.id !== excludeRecordId)) {
+      totalIssued += Number(r.qty) || 0;
+    }
+  }
+  return Math.max(0, initialStock - totalIssued);
+}
+
+export function resolveItemName(item: MasterItem | undefined | null, lang: string, itemNo?: string): string {
+  if (!item) return itemNo || 'UNKNOWN';
+  if (lang === 'CN') return item.nameCN || '— [CN] belum diisi —';
+  if (lang === 'ID') return item.nameID || item.nameEN || '— [EN] belum diisi —';
+  return item.nameEN || '— [EN] belum diisi —';
+}
+
+export const RECORDS_KEY = 'mro-records-v23';
+export const MASTER_ITEMS_KEY = 'mro-master-items-v13';
+
+/**
+ * Legacy record keys (v13 .. v22) purged on every app load so the browser always
+ * picks up the fresh v23 seed (13 "In use" + 7 scrap transactions with the 5
+ * official categories: Metal / Plastic / Paper / Wood / Glass, varied applicants).
+ */
+const LEGACY_RECORDS_KEYS = [
+  'mro-records-v13', 'mro-records-v14', 'mro-records-v15', 'mro-records-v16',
+  'mro-records-v17', 'mro-records-v18', 'mro-records-v19', 'mro-records-v20',
+  'mro-records-v21', 'mro-records-v22',
+];
+
+function purgeLegacyRecords() {
+  if (typeof window === 'undefined') return;
+  for (const k of LEGACY_RECORDS_KEYS) {
+    try { localStorage.removeItem(k); } catch { /* ignore */ }
+  }
+}
+
+function readJson<T>(key: string, fallback: T): T {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJson(key: string, value: unknown) {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(key, JSON.stringify(value));
+}
+
+function readStoredMasterItems(): Record<string, MasterItem> {
+  try {
+    const data = readJson<any>(MASTER_ITEMS_KEY, null);
+    const normalized = normalizeMasterItems(data);
+    if (Object.keys(normalized).length > 0) return normalized;
+    return MASTER_ITEMS;
+  } catch {
+    return MASTER_ITEMS;
+  }
+}
+
+function ensureStorage() {
+  if (typeof window === 'undefined') return;
+  purgeLegacyRecords();
+  if (!localStorage.getItem(MASTER_ITEMS_KEY)) {
+    writeJson(MASTER_ITEMS_KEY, MASTER_ITEMS);
+  }
+  if (!localStorage.getItem(RECORDS_KEY)) {
+    const validItems = onlyCompleteActive(readStoredMasterItems());
+    const validCodes = Object.keys(validItems);
+    const validDepts = DEPARTMENTS.filter(d => d !== 'ADMIN ONLY');
+
+    // 7 of the 20 seed rows carry a real scrap category (Metal/Plastic/Paper/Wood/Glass);
+    // the remaining 13 are "In use". No fabricated scrap-status strings.
+    const SCRAP_SEED: string[] = ['Metal', 'Plastic', 'Paper', 'Wood', 'Glass', 'Metal', 'Plastic'];
+
+    const initialRecords: MroRecord[] = [];
+    for (let i = 0; i < 20; i++) {
+      const itemCode = validCodes.length > 0 ? validCodes[(i * 3 + 1) % validCodes.length] : '';
+      const dept = validDepts.length > 0 ? validDepts[i % validDepts.length] : 'PMC';
+      // Applicant comes from that department's real staff list (User Management data),
+      // cycling so seed rows show varied names instead of one hardcoded "MRO Staff".
+      const deptApplicants = getApplicants(dept);
+      const applicant = deptApplicants.length > 0
+        ? deptApplicants[i % deptApplicants.length]
+        : 'MRO Staff';
+      const item = itemCode ? validItems[itemCode] : null;
+      const uom = item ? (item.en_uom || item.uom || item.cn_uom || 'PCS') : 'PCS';
+      // The 7 scrap rows are assigned to the first 7 seed entries; the other 13 stay "In use".
+      const scrapIdx = i < 7 ? i : -1;
+      const isScrap = scrapIdx >= 0;
+      const status = isScrap ? SCRAP_SEED[scrapIdx] : 'In use';
+
+      initialRecords.push({
+        id: i + 1,
+        dept,
+        issuedNo: `ISS-2026-${String(i + 1).padStart(3, '0')}`,
+        date: `2026-11-${String(i + 1).padStart(2, '0')}`,
+        itemNo: itemCode,
+        uom,
+        qty: (i % 5) + 1,
+        applicant,
+        location: `TMAI-${String(i + 1).padStart(3, '0')}`,
+        status,
+        createdAtMs: Date.now() - 86400000 * (20 - i),
+      });
+    }
+    writeJson(RECORDS_KEY, initialRecords);
+  }
+}
+
+try { ensureStorage(); } catch { /* ignore in non-browser contexts */ }
+
+export const mroApi = {
+  getMasterItems(): Record<string, MasterItem> {
+    try {
+      const data = readJson<any>(MASTER_ITEMS_KEY, null);
+      const normalized = normalizeMasterItems(data);
+      if (Object.keys(normalized).length > 0) return normalized;
+      return MASTER_ITEMS;
+    } catch {
+      return MASTER_ITEMS;
+    }
+  },
+
+  saveMasterItems(items: Record<string, MasterItem> | any[]) {
+    writeJson(MASTER_ITEMS_KEY, items);
+    // Notify every mounted view (App / PublicCatalog / WasteScrap / Dashboard)
+    // so they re-read master items without a page reload.
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('mro-master-items-updated'));
+    }
+  },
+
+  async listRecords(): Promise<MroRecord[]> {
+    try { ensureStorage(); } catch {}
+    const records = readJson<MroRecord[]>(RECORDS_KEY, []);
+    const master = this.getMasterItems();
+    return records.map((r) => enrichRecordWithMaster(r, master));
+  },
+
+  async getJumpserverTime(): Promise<string> {
+    return new Date().toISOString();
+  },
+
+  async deleteRecord(id: number): Promise<boolean> {
+    try {
+      const records = readJson<MroRecord[]>(RECORDS_KEY, []);
+      writeJson(RECORDS_KEY, records.filter(r => r.id !== id));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('mro-records-updated'));
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  async updateRecord(record: MroRecord): Promise<boolean> {
+    try {
+      const records = readJson<MroRecord[]>(RECORDS_KEY, []);
+      const idx = records.findIndex(r => r.id === record.id);
+      if (idx >= 0) records[idx] = { ...records[idx], ...record };
+      else records.push(record);
+      writeJson(RECORDS_KEY, records);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('mro-records-updated'));
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  async addRecord(record: Omit<MroRecord, 'id' | 'createdAtMs'> & Partial<Pick<MroRecord, 'id' | 'createdAtMs'>>): Promise<MroRecord> {
+    const records = readJson<MroRecord[]>(RECORDS_KEY, []);
+    const next: MroRecord = {
+      id: record.id ?? (Date.now() + Math.floor(Math.random() * 1000)),
+      createdAtMs: record.createdAtMs ?? Date.now(),
+      dept: record.dept,
+      issuedNo: record.issuedNo,
+      date: record.date,
+      itemNo: record.itemNo,
+      uom: record.uom,
+      qty: record.qty,
+      applicant: record.applicant,
+      location: record.location,
+      status: record.status,
+      outboundValidated: record.outboundValidated,
+      outboundValidatedBy: record.outboundValidatedBy,
+      outboundValidatedAt: record.outboundValidatedAt,
+    };
+    records.unshift(next);
+    writeJson(RECORDS_KEY, records);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('mro-records-updated'));
+    }
+    return next;
+  },
+};
+
+export default mroApi;
+
+
+/**
+ * Dynamic join: always resolve display fields from the latest master item (mro-master-items-v13)
+ * by item_no / itemCode. Never trust stale snapshot text stored in mro-records.
+ */
+export function enrichRecordWithMaster(
+  record: MroRecord,
+  masterItems?: Record<string, MasterItem>
+): MroRecord {
+  const items = masterItems || mroApi.getMasterItems();
+  const code = (record as any).itemNo || (record as any).item_no || (record as any).itemCode || '';
+  const master = items[code];
+  if (!master) return { ...record, itemNo: code };
+
+  const nameEN = (master.nameEN && master.nameEN.trim()) ? master.nameEN : '';
+  const nameCN = (master.nameCN && master.nameCN.trim()) ? master.nameCN : '';
+  const category = (master.category && master.category.trim()) ? master.category : '— [Category] belum diisi —';
+  const uom = master.uom || (master as any).en_uom || (master as any).cn_uom || record.uom || 'PCS';
+
+  return {
+    ...record,
+    itemNo: code,
+    uom: record.uom || uom,
+    nameEN,
+    nameCN,
+    category,
+    masterUom: uom,
+  };
+}

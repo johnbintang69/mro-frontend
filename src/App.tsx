@@ -1,0 +1,1716 @@
+import { USE_MOCK } from './services/env';
+import React, { useState, useEffect } from 'react';
+import {
+  ArrowLeft,
+  Plus,
+  Pencil,
+  Trash2,
+  Moon,
+  Sun,
+  Clock as ClockIcon,
+  User,
+  Building2,
+  X,
+  History,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  Lock,
+  LogOut,
+  LogIn
+} from 'lucide-react';
+
+import ThemeDayNightSwitch from './components/ThemeDayNightSwitch';
+import './components/ThemeDayNightSwitch.css';
+import { CustomDatePicker } from './components/CustomDatePicker';
+import { SquareLoader } from './components/SquareLoader';
+import { ConfirmModal } from './components/ConfirmModal';
+import './components/SquareLoader.css';
+import { AuthModal } from './modals/AuthModal';
+import { PublicCatalog } from './modals/PublicCatalog';
+import { WasteScrapManagement } from './components/WasteScrapManagement';
+import { ItemMasterManagement } from './components/ItemMasterManagement';
+import { UserManagement } from './components/UserManagement';
+
+import {
+  DEPARTMENTS,
+  SCRAP_CATEGORIES,
+  getApplicants,
+  getAvailableQty,
+  type Department,
+  type MroRecord,
+  type ScrapStatus,
+  mroApi,
+  resolveItemName,
+  onlyCompleteActive,
+} from './services/mroApi';
+
+const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
+
+const THEME_KEY = 'mro-theme';
+
+/* ============================================================
+   SESSION PERSISTENCE (sessionStorage) — survives F5 / Ctrl+R
+   Keeps role, department and the last active tab. Only Logout
+   clears it and returns the app to the Guest view.
+   ============================================================ */
+const SESSION_KEY = 'mro-session-v1';
+
+type AppTab = 'mro' | 'waste' | 'master' | 'users';
+
+interface AppSession {
+  isLoggedIn: boolean;
+  currentUser: string;
+  currentDept: Department;
+  activeTab: AppTab;
+}
+
+const readSession = (): AppSession | null => {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<AppSession>;
+    if (typeof parsed?.isLoggedIn !== 'boolean') return null;
+    const tab: AppTab = (['mro', 'waste', 'master', 'users'] as AppTab[]).includes(parsed.activeTab as AppTab)
+      ? (parsed.activeTab as AppTab)
+      : 'mro';
+    return {
+      isLoggedIn: parsed.isLoggedIn,
+      currentUser: typeof parsed.currentUser === 'string' ? parsed.currentUser : '',
+      currentDept: typeof parsed.currentDept === 'string' ? parsed.currentDept : 'IT',
+      activeTab: tab,
+    };
+  } catch {
+    return null;
+  }
+};
+
+const writeSession = (s: AppSession) => {
+  if (typeof window === 'undefined') return;
+  try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch { /* ignore quota */ }
+};
+
+const clearSession = () => {
+  if (typeof window === 'undefined') return;
+  try { sessionStorage.removeItem(SESSION_KEY); } catch { /* ignore */ }
+};
+
+const getCategoryOptions = (items: Record<string, any>): string[] =>
+  Array.from(new Set(Object.values(items).map((item: any) => item.category).filter(Boolean) as string[])).sort();
+
+interface FilterState {
+  from: string;
+  to: string;
+  issuedNo: string;
+  itemNo: string;
+  status: ScrapStatus | "ALL";
+  category: string | "ALL";
+  adminDept: Department | "ALL";
+}
+
+const EMPTY_FILTERS: FilterState = {
+  from: "2026-01-01",
+  to: "2026-12-31",
+  issuedNo: "",
+  itemNo: "",
+  status: "ALL",
+  category: "ALL",
+  adminDept: "ALL"
+};
+
+/* ============================================================
+   I18N DICTIONARY — ID / EN / CN  (100% UI coverage)
+   ============================================================ */
+const I18N = {
+  ID: {
+    // Sub-header
+    backBtn: "Kembali ke KEK Reporting (iWeb)",
+    pageTitle: "Modul MRO Data",
+    pageSubtitle: "Mutasi Internal & Kontrol Pemakaian MRO • DJBC PER-24/BC/2023",
+    loginDept: "Login Dept (RBAC):",
+    deptReadOnly: "Departemen Aktif:",
+    themeLight: "Terang",
+    themeDark: "Gelap",
+    themeTitle: "Ganti Mode Terang / Gelap",
+    // Info bars
+    rbacBanner: "Filter RBAC Aktif: Menampilkan riwayat MRO milik departemen",
+    adminBanner: "Mode ADMIN ONLY: Akses penuh ke seluruh departemen (tanpa batas 3 hari).",
+    jumpserverTime: "Waktu Jumpserver",
+    // Filter panel
+    fromDate: "Dari Tanggal",
+    toDate: "Sampai Tanggal",
+    issuedNo: "No. Pengeluaran",
+    issuedNoPlaceholder: "Cari No. ISS...",
+    itemNo: "Kode Barang",
+    itemNoPlaceholder: "Item No...",
+    wasteScrap: "Status Waste/Scrap",
+    category: "Kategori Barang",
+    adminDept: "Filter Dept (Admin)",
+    all: "Semua",
+    allDepartments: "Semua Departemen",
+    inUse: "In use",
+    scrap: "Scrap",
+    btnFind: "Cari",
+    btnReset: "Reset",
+    resetTitle: "Reset Filter",
+    // Toolbar
+    btnAdd: "Add new",
+    btnEdit: "Edit",
+    btnDelete: "Delete",
+    deleteHint: "Penghapusan hanya diizinkan maksimal 3 hari setelah tanggal pengeluaran (Jumpserver timestamp). Lewat dari itu terkunci, kecuali ADMIN ONLY.",
+    // Table headers
+    colSel: "PILIH",
+    colNo: "NO",
+    colDept: "DEPARTEMEN",
+    colIssuedNo: "NO. PENGELUARAN",
+    colIssuedDate: "TGL PENGELUARAN",
+    colAge: "STATUS UMUR",
+    colItemNo: "KODE BARANG",
+    colLot: "LOT / BATCH",
+    colItemName: "NAMA BARANG",
+    colCategory: "KATEGORI BARANG",
+    colUom: "SATUAN",
+    colQty: "JUMLAH",
+    colApplicant: "PEMOHON",
+    colStoreLoc: "LOKASI GUDANG",
+    colWaste: "STATUS WASTE/SCRAP",
+    colAction: "AKSI",
+    // Age status
+    locked: "Terkunci",
+    hourAgo: "jam lalu",
+    dayAgo: "hari",
+    tabMroData: "MRO Data",
+    tabWasteScrap: "Waste/Scrap Management",
+    tabItemMaster: "Item Master Management",
+    tabUserManagement: "User Management",
+    noData: "Data tidak ditemukan untuk departemen",
+    // Pagination
+    records: "Data",
+    page: "Halaman",
+    of: "dari",
+    show: "Tampilkan",
+    rows: "baris",
+    // Modal Add
+    addTitle: "Tambah Data MRO Baru",
+    addDesc: "Catat pengeluaran material MRO (Mutasi Internal / WMS Outbound).",
+    labelDept: "Departemen",
+    labelItemNo: "Item No.",
+    labelItemDesc: "Keterangan Item (Trilingual)",
+    issuedListItems: "Issued List Items",
+    tblNo: "No",
+    tblApplicant: "Applicant",
+    tblLot: "Lot / Batch",
+    tblIssuedNo: "Issued No.",
+    tblDate: "Date",
+    tblQty: "Qty",
+    tblStoreLoc: "Store Loc",
+    tblAction: "Aksi",
+    addRow: "Tambah Baris",
+    itemCategory: "Item Category",
+    uom: "UoM",
+    availableQty: "Available Qty",
+    clearItem: "Hapus pilihan item",
+    searchItemPlaceholder: "Cari kode / nama barang...",
+    noItemFound: "Tidak ada item cocok",
+    validateMsg: "Validasi: Total Quantity tidak boleh melebihi Available Quantity. Tombol Save akan dinonaktifkan jika validasi gagal.",
+    btnCancel: "Batal",
+    btnSave: "Save",
+    // Modal Edit
+    editTitle: "Update Data MRO",
+    editIssuedDate: "Issued Date",
+    editUom: "Unit of Measure",
+    editScrapClass: "Klasifikasi Waste/Scrap",
+    editStoreLoc: "Store Location",
+    editQty: "Quantity",
+    editApplicant: "Applicant",
+    editHint: "Simpan perubahan klasifikasi Waste/Scrap. Lokasi, Qty, dan Pemohon dapat diubah.",
+    btnUpdate: "Update",
+    // Messages
+    confirmTitle: "Konfirmasi Penghapusan Data",
+    confirmDesc: "Data yang dipilih akan dihapus secara permanen. Pastikan nomor dokumen dan barang yang dipilih sudah benar.",
+    confirmDelete: "Hapus data ini secara permanen?",
+    deleteDenied: "Akses Ditolak: Batas waktu penghapusan (3 hari) sudah terlewati.",
+    deleteFailed: "Gagal menghapus data.",
+    saveSuccess: "Data MRO baru berhasil disimpan.",
+    updateSuccess: "Data MRO berhasil diperbarui.",
+    // Watermark
+    wmDept: "DEPT"
+  },
+  EN: {
+    backBtn: "Back to KEK Reporting (iWeb)",
+    pageTitle: "MRO Data Module",
+    pageSubtitle: "Internal Material Issue & MRO Lifecycle • Compliant with DJBC PER-24/BC/2023",
+    loginDept: "Login Dept (RBAC):",
+    deptReadOnly: "Active Department:",
+    themeLight: "Light",
+    themeDark: "Dark",
+    themeTitle: "Switch Light / Dark Mode",
+    rbacBanner: "Active RBAC Filter: Showing MRO history belonging to department",
+    adminBanner: "ADMIN ONLY Mode: Full access to all departments (no 3-day limit).",
+    jumpserverTime: "Jumpserver Time",
+    fromDate: "From Date",
+    toDate: "To Date",
+    issuedNo: "Issued No.",
+    issuedNoPlaceholder: "Search ISS No...",
+    itemNo: "Item Code",
+    itemNoPlaceholder: "Item No...",
+    wasteScrap: "Waste/Scrap Status",
+    category: "Item Category",
+    adminDept: "Dept Filter (Admin)",
+    all: "All",
+    allDepartments: "All Departments",
+    inUse: "In use",
+    scrap: "Scrap",
+    btnFind: "Find",
+    btnReset: "Reset",
+    resetTitle: "Reset Filters",
+    btnAdd: "Add new",
+    btnEdit: "Edit",
+    btnDelete: "Delete",
+    deleteHint: "Deletion is only allowed within 3 days of the issued date (Jumpserver timestamp). Beyond that it is locked, except for ADMIN ONLY.",
+    colSel: "SEL",
+    colNo: "NO",
+    colDept: "DEPARTMENT",
+    colIssuedNo: "ISSUED NO.",
+    colIssuedDate: "ISSUED DATE",
+    colAge: "AGE STATUS",
+    colItemNo: "ITEM NO.",
+    colLot: "LOT / BATCH",
+    colItemName: "ITEM NAME",
+    colCategory: "ITEM CATEGORY",
+    colUom: "UNIT OF MEASURE",
+    colQty: "QUANTITY",
+    colApplicant: "APPLICANT",
+    colStoreLoc: "STORE LOCATION",
+    colWaste: "WASTE/SCRAP STATUS",
+    colAction: "ACTION",
+    locked: "Locked",
+    hourAgo: "hours ago",
+    dayAgo: "day",
+    tabMroData: "MRO Data",
+    tabWasteScrap: "Waste/Scrap Management",
+    tabItemMaster: "Item Master Management",
+    tabUserManagement: "User Management",
+    noData: "No data found for department",
+    records: "Records",
+    page: "Page",
+    of: "of",
+    show: "Show",
+    rows: "rows",
+    addTitle: "Add New MRO Data",
+    addDesc: "Record MRO material issue (Internal Mutation / WMS Outbound).",
+    labelDept: "Department",
+    labelItemNo: "Item No.",
+    labelItemDesc: "Item Description (Trilingual)",
+    issuedListItems: "Issued List Items",
+    tblNo: "No",
+    tblApplicant: "Applicant",
+    tblLot: "Lot / Batch",
+    tblIssuedNo: "Issued No.",
+    tblDate: "Date",
+    tblQty: "Qty",
+    tblStoreLoc: "Store Loc",
+    tblAction: "Action",
+    addRow: "Add Row",
+    itemCategory: "Item Category",
+    uom: "UoM",
+    availableQty: "Available Qty",
+    clearItem: "Clear item selection",
+    searchItemPlaceholder: "Search code / item name...",
+    noItemFound: "No matching item found",
+    validateMsg: "Validation: Total Quantity must not exceed Available Quantity. The Save button is disabled when validation fails.",
+    btnCancel: "Cancel",
+    btnSave: "Save",
+    editTitle: "Update MRO Data",
+    editIssuedDate: "Issued Date",
+    editUom: "Unit of Measure",
+    editScrapClass: "Waste/Scrap Classification",
+    editStoreLoc: "Store Location",
+    editQty: "Quantity",
+    editApplicant: "Applicant",
+    editHint: "Save the Waste/Scrap classification change. Location, Qty, and Applicant can be edited.",
+    btnUpdate: "Update",
+    confirmTitle: "Confirm Record Deletion",
+    confirmDesc: "The selected record will be permanently deleted. Please make sure the document number and item are correct.",
+    confirmDelete: "Permanently delete this record?",
+    deleteDenied: "Access Denied: The 3-day deletion window has passed.",
+    deleteFailed: "Failed to delete the record.",
+    saveSuccess: "New MRO data saved successfully.",
+    updateSuccess: "MRO data updated successfully.",
+    wmDept: "DEPT"
+  },
+  CN: {
+    backBtn: "返回 KEK 报表 (iWeb)",
+    pageTitle: "MRO 备件模块",
+    pageSubtitle: "内部领用与报废追踪 • 符合海关 PER-24/BC/2023 规范",
+    loginDept: "登录部门 (RBAC):",
+    deptReadOnly: "当前活动部门:",
+    themeLight: "浅色",
+    themeDark: "深色",
+    themeTitle: "切换浅色 / 深色模式",
+    rbacBanner: "当前 RBAC 过滤：显示所属部门的 MRO 记录",
+    adminBanner: "仅管理员模式：可访问全部部门（无 3 天限制）。",
+    jumpserverTime: "跳板机时间",
+    fromDate: "开始日期",
+    toDate: "结束日期",
+    issuedNo: "出库单号",
+    issuedNoPlaceholder: "搜索出库单号...",
+    itemNo: "物料编码",
+    itemNoPlaceholder: "物料编号...",
+    wasteScrap: "报废状态",
+    category: "物料类别",
+    adminDept: "部门筛选 (管理员)",
+    all: "全部",
+    allDepartments: "全部部门",
+    inUse: "使用中",
+    scrap: "报废",
+    btnFind: "查询",
+    btnReset: "重置",
+    resetTitle: "重置筛选",
+    btnAdd: "新增",
+    btnEdit: "编辑",
+    btnDelete: "删除",
+    tabMroData: "MRO 数据",
+    tabWasteScrap: "废料/报废管理",
+    tabItemMaster: "物料主数据管理",
+    tabUserManagement: "用户管理",
+    deleteHint: "仅允许在出库日期后 3 天内删除（跳板机时间戳）。超期将锁定，仅管理员可操作。",
+    colSel: "选择",
+    colNo: "序号",
+    colDept: "部门",
+    colIssuedNo: "出库单号",
+    colIssuedDate: "出库日期",
+    colAge: "时效状态",
+    colItemNo: "物料编号",
+    colLot: "批次号",
+    colItemName: "物料名称",
+    colCategory: "物料类别",
+    colUom: "计量单位",
+    colQty: "数量",
+    colApplicant: "领用人",
+    colStoreLoc: "库位",
+    colWaste: "报废状态",
+    colAction: "操作",
+    locked: "已锁定",
+    hourAgo: "小时前",
+    dayAgo: "天",
+    noData: "未找到该部门的记录",
+    records: "记录数",
+    page: "第",
+    of: "/",
+    show: "显示",
+    rows: "行",
+    addTitle: "新增 MRO 数据",
+    addDesc: "登记 MRO 物料领用（内部调拨 / WMS 出库）。",
+    labelDept: "部门",
+    labelItemNo: "物料编号",
+    labelItemDesc: "物料描述（三语）",
+    issuedListItems: "领用明细",
+    tblNo: "序号",
+    tblApplicant: "领用人",
+    tblLot: "批次号",
+    tblIssuedNo: "出库单号",
+    tblDate: "日期",
+    tblQty: "数量",
+    tblStoreLoc: "库位",
+    tblAction: "操作",
+    addRow: "添加行",
+    itemCategory: "物料类别",
+    uom: "计量单位",
+    availableQty: "可用数量",
+    clearItem: "清除所选物料",
+    searchItemPlaceholder: "搜索代码 / 物料名称...",
+    noItemFound: "未找到匹配的物料",
+    validateMsg: "校验：总数量不得超过可用数量。校验失败时保存按钮将被禁用。",
+    btnCancel: "取消",
+    btnSave: "保存",
+    editTitle: "更新 MRO 数据",
+    editIssuedDate: "出库日期",
+    editUom: "计量单位",
+    editScrapClass: "报废分类",
+    editStoreLoc: "库位",
+    editQty: "数量",
+    editApplicant: "领用人",
+    editHint: "保存报废分类变更。库位、数量与领用人可修改。",
+    btnUpdate: "更新",
+    confirmTitle: "确认删除记录",
+    confirmDesc: "所选记录将被永久删除。请确认已选择正确的文件编号和商品。",
+    confirmDelete: "确定永久删除此记录？",
+    deleteDenied: "拒绝访问：已超过 3 天删除期限。",
+    deleteFailed: "删除记录失败。",
+    saveSuccess: "新MRO数据已成功保存。",
+    updateSuccess: "MRO数据已成功更新。",
+    wmDept: "部门"
+  }
+} as const;
+
+type LangKey = keyof typeof I18N;
+
+export default function App() {
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [mroRecords, setMroRecords] = useState<MroRecord[]>([]);
+  // Live master map — always re-read from mro-master-items-v13
+  const [masterItems, setMasterItems] = useState<Record<string, any>>(() => mroApi.getMasterItems());
+  // Session hydration — restores role, department and last tab after F5 / Ctrl+R
+  const initialSession = readSession();
+  const [activeDept, setActiveDept] = useState<Department>(initialSession?.currentDept ?? 'IT');
+  const [currentUser, setCurrentUser] = useState<string>(initialSession?.currentUser ?? '');
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(initialSession?.isLoggedIn ?? false);
+  const [activeTab, setActiveTab] = useState<'mro' | 'waste' | 'master' | 'users'>(initialSession?.activeTab ?? 'mro');
+  const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [publicQuery, setPublicQuery] = useState('');
+  const [publicCategory, setPublicCategory] = useState('ALL');
+  const [lang, setLang] = useState<LangKey>('ID');
+  const [jumpserverTime, setJumpserverTime] = useState<Date>(new Date());
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+
+  // Pagination
+  const [pageSize, setPageSize] = useState<25 | 50 | 100 | 500>(25);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+
+  // Filters — `draft` is what the user edits, `applied` is what actually filters the table
+  const [draftFilters, setDraftFilters] = useState<FilterState>(EMPTY_FILTERS);
+  const [appliedFilters, setAppliedFilters] = useState<FilterState>(EMPTY_FILTERS);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+const [showDeleteModal, setShowDeleteModal] = useState(false);
+const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
+
+  const triggerLoading = () => {
+    setIsLoading(true);
+    setTimeout(() => setIsLoading(false), 350);
+  };
+
+  // Modals state
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editStatus, setEditStatus] = useState<ScrapStatus>('In use');
+  const [editApplicant, setEditApplicant] = useState('');
+  const [itemQuery, setItemQuery] = useState('');
+  const [selectedItem, setSelectedItem] = useState<string | null>("MXA05809");
+  const [showItemList, setShowItemList] = useState(false);
+  const [issuedRows, setIssuedRows] = useState([{
+    id: 1,
+    applicant: getApplicants(initialSession?.currentDept || 'PMC')[0] || 'MRO Staff',
+    issuedNo: 'ISS-2026-001',
+    issuedDate: new Date().toISOString().split('T')[0],
+    qty: 1,
+    storeLoc: 'TMAI-001'
+  }]);
+  const [toast, setToast] = useState<string | null>(null);
+  const [editStoreLoc, setEditStoreLoc] = useState('');
+  const [editQty, setEditQty] = useState(1);
+
+  const t = I18N[lang];
+  const isDarkMode = theme === 'dark';
+
+  // Persistence: Update sessionStorage whenever login session changes
+  useEffect(() => {
+    if (isAuthenticated) {
+      writeSession({ isLoggedIn: true, currentUser, currentDept: activeDept, activeTab });
+    }
+  }, [isAuthenticated, currentUser, activeDept, activeTab]);
+
+  useEffect(() => {
+    // Restore theme from localStorage
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === 'dark' || saved === 'light') {
+      setTheme(saved);
+    }
+  }, []);
+
+  useEffect(() => {
+    // Smooth theme transition (~300ms) on toggle — no layout/color changes.
+    const root = document.documentElement;
+    root.classList.add('theme-transitioning');
+    root.setAttribute('data-theme', theme);
+    const id = window.setTimeout(() => root.classList.remove('theme-transitioning'), 320);
+    return () => window.clearTimeout(id);
+  }, [theme]);
+
+  // Live-sync: PMC Save -> re-read master items + re-enrich records, no reload needed
+  useEffect(() => {
+    const handleMasterUpdate = () => {
+      setMasterItems(mroApi.getMasterItems());
+      mroApi.listRecords().then((recs) => setMroRecords(recs)).catch(() => {});
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'mro-master-items-v13') handleMasterUpdate();
+    };
+    window.addEventListener('mro-master-updated', handleMasterUpdate);
+    window.addEventListener('mro-master-items-updated', handleMasterUpdate);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('mro-master-updated', handleMasterUpdate);
+      window.removeEventListener('mro-master-items-updated', handleMasterUpdate);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const [records, jsTime] = await Promise.all([
+          mroApi.listRecords(),
+          mroApi.getJumpserverTime()
+        ]);
+        setMroRecords(records);
+        setJumpserverTime(new Date(jsTime));
+      } catch (err) {
+        console.error("Fetch error:", err);
+      }
+    };
+    fetchData();
+
+    const timer = setInterval(() => {
+      setJumpserverTime(prev => new Date(prev.getTime() + 1000));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === 'light' ? 'dark' : 'light';
+    setTheme(next);
+    localStorage.setItem(THEME_KEY, next);
+  };
+
+  const formatJSTime = (date: Date) => {
+    return date.toLocaleString('en-GB', { hour12: false }).replace(',', '') + ' WIB';
+  };
+
+  const getAgeStatus = (createdAtMs: number) => {
+    const diff = jumpserverTime.getTime() - createdAtMs;
+    const isExpired = diff > THREE_DAYS_MS;
+    const hours = Math.floor(diff / (1000 * 60 * 60));
+    const days = Math.floor(hours / 24);
+    const remHours = hours % 24;
+    return { isExpired, days, hours: remHours, totalHours: hours };
+  };
+
+  // Localized age label: "{n}d {m}h ago" / "{n} hari {m} jam lalu" / "{n}天{m}小时前"
+  const formatAge = (age: { days: number; hours: number; totalHours: number }) => {
+    if (age.days > 0) {
+      if (lang === 'ID') return `${age.days} ${t.dayAgo} ${age.hours} ${t.hourAgo}`;
+      if (lang === 'CN') return `${age.days}${t.dayAgo}${age.hours}${t.hourAgo}`;
+      return `${age.days}d ${age.hours}h ${t.hourAgo}`;
+    }
+    if (lang === 'CN') return `${age.totalHours}${t.hourAgo}`;
+    return `${age.totalHours} ${t.hourAgo}`;
+  };
+
+  const filteredRecords = mroRecords.filter(rec => {
+    const isDeptMatch = activeDept === "ADMIN ONLY"
+      ? (appliedFilters.adminDept === "ALL" || rec.dept === appliedFilters.adminDept)
+      : rec.dept === activeDept;
+
+    const isDateMatch = rec.date >= appliedFilters.from && rec.date <= appliedFilters.to;
+    const isIssuedMatch = rec.issuedNo.toLowerCase().includes(appliedFilters.issuedNo.toLowerCase());
+    const isItemMatch = rec.itemNo.toLowerCase().includes(appliedFilters.itemNo.toLowerCase());
+    const isStatusMatch = appliedFilters.status === "ALL" || rec.status === appliedFilters.status;
+
+    // Filter by item category (join with MASTER_ITEMS)
+    const item = masterItems[rec.itemNo];
+    const isCategoryMatch = appliedFilters.category === "ALL" || (item && item.category === appliedFilters.category);
+
+    return isDeptMatch && isDateMatch && isIssuedMatch && isItemMatch && isStatusMatch && isCategoryMatch;
+  });
+
+  // Auto-redirect: jika user pindah login dept ke yang tidak punya akses tab eksklusif,
+  // kembalikan activeTab ke MRO Data
+  useEffect(() => {
+    // Strict RBAC: exclusive modules are accessible ONLY by their allowlist departments.
+    // Fallback: any other activeDept -> MRO Data.
+    const accessMap: Record<string, string[]> = {
+      waste: ['GA', 'EHS', 'ADMIN ONLY'],
+      master: ['PMC', 'PMC-CELL', 'PMC-MODULE', 'ADMIN ONLY'],
+      users: ['IT', 'ADMIN ONLY'],
+    };
+    const allowed = accessMap[activeTab];
+    if (allowed && !allowed.includes(activeDept)) {
+      setActiveTab('mro');
+    }
+  }, [activeDept, activeTab]);
+
+  // MRO Data Add/Edit: item picker MUST show only complete & active items for ALL departments.
+  const allowedMaster = onlyCompleteActive(masterItems);
+
+  // Jika item yang dipilih tidak lagi valid (mis. jadi tidak lengkap setelah PMC save), reset pilihan.
+  useEffect(() => {
+    if (selectedItem && !allowedMaster[selectedItem]) {
+      setSelectedItem(null);
+      setItemQuery('');
+    }
+  }, [allowedMaster, selectedItem]);
+
+  const filteredItems = Object.entries(allowedMaster).filter(([code, item]: [string, any]) => {
+    const q = itemQuery.toLowerCase();
+    return !q || code.toLowerCase().includes(q) ||
+           item.nameEN.toLowerCase().includes(q) ||
+           item.nameCN.toLowerCase().includes(q) ||
+           item.nameID.toLowerCase().includes(q);
+  });
+
+  const currentMasterItem = selectedItem ? masterItems[selectedItem] : null;
+
+  const handleApplyFilter = () => {
+    setAppliedFilters({ ...draftFilters });
+    setCurrentPage(1); // Reset pagination on search
+    setSelectedId(null); // Clear selection on search
+  };
+
+  const handleResetFilter = () => {
+    setDraftFilters(EMPTY_FILTERS);
+    setAppliedFilters(EMPTY_FILTERS);
+    setCurrentPage(1);
+    setSelectedId(null);
+  };
+
+  const recordCount = filteredRecords.length;
+  const currentSelection = mroRecords.find(r => r.id === selectedId);
+  const deleteLocked = currentSelection ? getAgeStatus(currentSelection.createdAtMs).isExpired : true;
+
+  // Pagination slice
+  const pagedRecords = filteredRecords.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
+  const totalPages = Math.max(1, Math.ceil(recordCount / pageSize));
+  const startRow = recordCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const endRow = Math.min(currentPage * pageSize, recordCount);
+
+  const handleDelete = async (id?: string | number) => {
+    const targetId = id ?? selectedId;
+    if (!targetId) return;
+    const targetRec = mroRecords.find(r => r.id === (targetId as number));
+    if (targetRec?.outboundValidated && activeDept !== 'ADMIN ONLY') {
+      showToast(lockDeniedMsg);
+      return;
+    }
+    if (deleteLocked && activeDept !== "ADMIN ONLY") {
+      showToast(t.deleteDenied);
+      return;
+    }
+    setDeleteTargetId(targetId as number);
+    setShowDeleteModal(true);
+  };
+
+  const handleEdit = (rec: MroRecord) => {
+    if (rec.outboundValidated && activeDept !== 'ADMIN ONLY') {
+      showToast(lockDeniedMsg);
+      return;
+    }
+    setSelectedId(rec.id);
+    setEditStatus(rec.status);
+    setEditApplicant(rec.applicant);
+    setEditStoreLoc(rec.location || 'TMAI-001');
+    setEditQty(rec.qty || 1);
+    setIsEditModalOpen(true);
+  };
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2500);
+  };
+
+  // A record validated outbound by GA/EHS/ADMIN is locked: only ADMIN ONLY can edit/delete
+  const validatedLocked = (rec: MroRecord) => rec.outboundValidated === true && activeDept !== 'ADMIN ONLY';
+  const lockDeniedMsg = lang === 'ID'
+    ? 'Baris ini sudah tervalidasi outbound oleh GA/EHS dan terkunci. Hanya ADMIN ONLY yang dapat mengubahnya.'
+    : lang === 'EN'
+      ? 'This row is outbound-validated by GA/EHS and locked. Only ADMIN ONLY can modify it.'
+      : '该行已由 GA/EHS 出库验证并锁定。仅 ADMIN ONLY 可以修改。';
+
+  // Real-time stock state for the Add New modal (recomputed on every render from
+  // `mroRecords`, so available qty drops the moment a record is saved/edited/deleted).
+  const addAvailableQty = selectedItem ? getAvailableQty(selectedItem, mroRecords, masterItems) : 0;
+  const addRequestedQty = issuedRows.reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
+  const addStockExhausted = !!selectedItem && addAvailableQty === 0;
+  const addQtyExceeds = !!selectedItem && addRequestedQty > addAvailableQty;
+  const addSaveBlocked = !selectedItem || issuedRows.length === 0 || addStockExhausted || addQtyExceeds;
+
+  // Real-time stock state for the Edit modal (the record being edited is excluded).
+  const editTargetRec = selectedId != null ? mroRecords.find(r => r.id === selectedId) : undefined;
+  const editAvailableQty = editTargetRec
+    ? getAvailableQty(editTargetRec.itemNo, mroRecords, masterItems, editTargetRec.id)
+    : 0;
+  const editQtyExceeds = !!editTargetRec && (editQty < 1 || editQty > editAvailableQty);
+
+  const stockWarnMsg = (requested: number, available: number, exhausted: boolean) => {
+    if (exhausted) {
+      return lang === 'ID'
+        ? 'Stok habis: AVAILABLE QTY = 0. Transaksi tidak dapat disimpan.'
+        : lang === 'EN'
+          ? 'Stock exhausted: AVAILABLE QTY = 0. The transaction cannot be saved.'
+          : '库存耗尽：AVAILABLE QTY = 0。无法保存该交易。';
+    }
+    if (lang === 'ID') {
+      return `Total QTY (${requested}) melebihi AVAILABLE QTY (${available}). Kurangi jumlah permintaan.`;
+    }
+    if (lang === 'EN') {
+      return `Total QTY (${requested}) exceeds AVAILABLE QTY (${available}). Reduce the requested quantity.`;
+    }
+    return `QTY 总计 (${requested}) 超过可用数量 (${available})。请减少请求数量。`;
+  };
+
+  const handleSaveMro = () => {
+    const first = issuedRows[0];
+    if (!selectedItem || !first) {
+      showToast(activeDept === 'ADMIN ONLY' ? 'Select item & row first.' : 'Pilih item terlebih dahulu.');
+      return;
+    }
+    
+    // Validation: Issued No not empty
+    if (issuedRows.some(r => !r.issuedNo.trim())) {
+      showToast(lang === 'ID' ? 'Nomor Pengeluaran (Issued No) tidak boleh kosong.' : 'Issued No cannot be empty.');
+      return;
+    }
+    
+    // Dynamic available qty calculation
+    const totalIssued = issuedRows.reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
+    const available = getAvailableQty(selectedItem, mroRecords, masterItems);
+    if (totalIssued <= 0) {
+      showToast(t.validateMsg || 'Total QTY harus lebih besar dari 0.');
+      return;
+    }
+    if (available === 0 || totalIssued > available) {
+      showToast(stockWarnMsg(totalIssued, available, available === 0));
+      return;
+    }
+    
+    setIsSubmitting(true);
+    setTimeout(async () => {
+      const maxId = mroRecords.reduce((m, r) => Math.max(m, r.id), 0);
+      const created = issuedRows.map((row, i) => ({
+        id: maxId + i + 1,
+        dept: activeDept === 'ADMIN ONLY' ? 'ADMIN ONLY' : activeDept,
+        issuedNo: row.issuedNo,
+        date: row.issuedDate,
+        createdAtMs: Date.now(),
+        itemNo: selectedItem,
+        lotNo: masterItems[selectedItem]?.lots?.[0] ?? '-',
+        uom: masterItems[selectedItem]?.uom ?? 'PCS',
+        qty: Number(row.qty) || 0,
+        applicant: row.applicant,
+        location: row.storeLoc,
+        status: 'In use' as const,
+      }));
+      
+      // Persist to storage so refresh / other tabs see it (and Waste/Scrap queue stays consistent)
+      try {
+        await Promise.all(created.map(rec => mroApi.addRecord(rec)));
+        const fresh = await mroApi.listRecords();
+        setMroRecords(fresh);
+      } catch {
+        // fallback: at least update UI
+        setMroRecords(prev => [...created, ...prev]);
+      }
+      
+      setIsAddModalOpen(false);
+      setIssuedRows([{ 
+        id: 1, 
+        applicant: getApplicants(activeDept)[0] ?? '', 
+        issuedNo: 'ISS-2026-001', 
+        issuedDate: new Date().toISOString().split('T')[0], 
+        qty: 1, 
+        storeLoc: 'TMAI-001' 
+      }]);
+      setSelectedItem(null);
+      setItemQuery('');
+      showToast(t.saveSuccess);
+      setIsSubmitting(false);
+    }, 450);
+  };
+
+  const handleUpdateMro = () => {
+    if (!selectedId) return;
+    setIsSubmitting(true);
+    setTimeout(async () => {
+      const target = mroRecords.find(r => r.id === selectedId);
+      const updated = target
+        ? { ...target, status: editStatus, applicant: editApplicant || target.applicant, location: editStoreLoc || target.location, qty: editQty }
+        : null;
+      try {
+        if (updated) await mroApi.updateRecord(updated);
+        const fresh = await mroApi.listRecords();
+        setMroRecords(fresh);
+      } catch {
+        setMroRecords(prev => prev.map(r => r.id === selectedId
+          ? { ...r, status: editStatus, applicant: editApplicant || r.applicant, location: editStoreLoc || r.location, qty: editQty }
+          : r));
+      }
+      setIsEditModalOpen(false);
+      setSelectedId(null);
+      showToast(t.updateSuccess);
+      setIsSubmitting(false);
+    }, 450);
+  };
+
+  const authT = {
+    ID: {
+      loginTitle: 'Masuk ke Workspace MRO', emailPlaceholder: 'Email',
+      passwordPlaceholder: 'Password', signin: 'Sign In', demoMode: 'Simulasi Role (Demo)',
+      demoHint: '', recaptcha: 'Protected by Google reCAPTCHA v3',
+      invalidEmail: 'Format email tidak valid', invalidPassword: 'Password wajib diisi',
+      loginBtn: 'Login', logoutBtn: 'Logout'
+    },
+    EN: {
+      loginTitle: 'Sign in to MRO Workspace', emailPlaceholder: 'Email',
+      passwordPlaceholder: 'Password', signin: 'Sign In', demoMode: 'Role Simulation (Demo)',
+      demoHint: '', recaptcha: 'Protected by Google reCAPTCHA v3',
+      invalidEmail: 'Invalid email format', invalidPassword: 'Password is required',
+      loginBtn: 'Login', logoutBtn: 'Logout'
+    },
+    CN: {
+      loginTitle: '登录 MRO 工作区', emailPlaceholder: 'Email',
+      passwordPlaceholder: '密码', signin: '登录', demoMode: '角色模拟 (演示)',
+      demoHint: '', recaptcha: '由 Google reCAPTCHA v3 保护',
+      invalidEmail: '邮箱格式无效', invalidPassword: '密码不能为空',
+      loginBtn: '登录', logoutBtn: '退出'
+    }
+  }[lang];
+  const viewT = { ...t, loginBtn: authT.loginBtn, logoutBtn: authT.logoutBtn };
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen p-6 font-sans relative overflow-x-hidden"
+           style={{ backgroundColor: 'var(--color-bg-page)', color: 'var(--color-text-primary)' }}>
+        <div className="max-w-[1440px] mx-auto space-y-4 relative z-10">
+          <header className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-lg border"
+                  style={{
+                    backgroundColor: 'var(--color-bg-card)',
+                    borderColor: 'var(--color-border)',
+                    color: 'var(--color-text-primary)'
+                  }}>
+            <div className="flex items-center gap-4">
+              <button className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+                      style={{
+                        backgroundColor: theme === 'light' ? 'var(--color-bg-page)' : 'var(--color-bg-card)',
+                        color: 'var(--color-text-primary)',
+                        border: '1px solid var(--color-border)'
+                      }}>
+                <ArrowLeft size={14} /> {t.backBtn}
+              </button>
+              <div className="border-l pl-4" style={{ borderColor: 'var(--color-border)' }}>
+                <h1 className="text-lg font-bold" style={{ color: 'var(--color-text-primary)' }}>{t.pageTitle}</h1>
+                <p className="text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>{t.pageSubtitle}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="flex rounded-lg overflow-hidden h-8 border"
+                   style={{ borderColor: 'var(--color-border)', backgroundColor: theme === 'light' ? 'var(--color-bg-page)' : 'var(--color-bg-card)' }}>
+                {(['ID', 'EN', 'CN'] as const).map(l => (
+                  <button
+                    key={l}
+                    onClick={() => setLang(l)}
+                    className={`px-3 text-[10px] font-bold transition-all ${lang === l ? 'bg-blue-600 text-white' : ''}`}
+                    style={lang === l ? undefined : { color: 'var(--color-text-secondary)' }}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+
+              <ThemeDayNightSwitch isDarkMode={isDarkMode} onToggle={toggleTheme} />
+
+              <button
+                onClick={() => setLoginModalOpen(true)}
+                className="flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold text-white transition-colors"
+                style={{ backgroundColor: '#0284C7' }}>
+                <LogIn size={14} /> {viewT.loginBtn}
+              </button>
+            </div>
+          </header>
+
+          <PublicCatalog lang={lang} theme={theme} mroRecords={mroRecords} />
+
+          <AuthModal open={loginModalOpen} onClose={() => setLoginModalOpen(false)}
+                       onAuth={(dept, email) => { 
+                         setIsAuthenticated(true); 
+                         setActiveDept(dept); 
+                         setCurrentUser(email);
+                         writeSession({ isLoggedIn: true, currentUser: email, currentDept: dept, activeTab: 'mro' });
+                       }} t={authT} theme={theme} />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen p-6 font-sans relative overflow-x-hidden"
+         style={{ backgroundColor: 'var(--color-bg-page)', color: 'var(--color-text-primary)' }}>
+      <div className="max-w-[1440px] mx-auto space-y-4 relative z-10">
+        {/* Sub-header */}
+        <header className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-lg border"
+                style={{
+                  backgroundColor: 'var(--color-bg-card)',
+                  borderColor: 'var(--color-border)',
+                  color: 'var(--color-text-primary)'
+                }}>
+          <div className="flex items-center gap-4">
+            <button className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+                    style={{
+                      backgroundColor: theme === 'light' ? 'var(--color-bg-page)' : 'var(--color-bg-card)',
+                      color: 'var(--color-text-primary)',
+                      border: `1px solid var(--color-border)`
+                    }}>
+              <ArrowLeft size={14} /> {t.backBtn}
+            </button>
+            <div className="border-l pl-4" style={{ borderColor: 'var(--color-border)' }}>
+              <h1 className="text-lg font-bold flex items-center gap-2" style={{ color: 'var(--color-text-primary)' }}>
+                {t.pageTitle}
+                <span className="bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded font-mono text-[10px]">
+                  MRO-SERVICE v3.0
+                </span>
+              </h1>
+              <p className="text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>{t.pageSubtitle}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {isAuthenticated ? (
+              <>
+                {USE_MOCK ? (
+                  <div className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs border"
+                       style={{
+                         backgroundColor: theme === 'light' ? 'var(--color-bg-page)' : 'var(--color-bg-card)',
+                         borderColor: 'var(--color-border)',
+                         color: 'var(--color-text-primary)'
+                       }}>
+                    <User size={14} style={{ color: 'var(--color-text-secondary)' }} />
+                    <span className="font-medium" style={{ color: 'var(--color-text-primary)' }}>{t.loginDept}</span>
+                    <select
+                      value={activeDept}
+                      onChange={(e) => { setActiveDept(e.target.value as Department); setSelectedId(null); setCurrentPage(1); }}
+                      className="bg-transparent font-bold font-mono focus:outline-none cursor-pointer"
+                      style={{ color: 'var(--color-primary)' }}
+                    >
+                      {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs border"
+                       style={{
+                         backgroundColor: theme === 'light' ? 'var(--color-bg-page)' : 'var(--color-bg-card)',
+                         borderColor: 'var(--color-border)',
+                         color: 'var(--color-text-primary)'
+                       }}>
+                    <User size={14} style={{ color: 'var(--color-text-secondary)' }} />
+                    <span className="font-medium" style={{ color: 'var(--color-text-secondary)' }}>{t.deptReadOnly}</span>
+                    <span className="font-bold font-mono" style={{ color: 'var(--color-text-primary)' }}>{activeDept}</span>
+                  </div>
+                )}
+                <button
+                  onClick={() => { 
+                    setIsAuthenticated(false); 
+                    setSelectedId(null); 
+                    setLoginModalOpen(false); 
+                    clearSession(); 
+                  }}
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors"
+                  style={{
+                    backgroundColor: theme === 'light' ? '#FEF2F2' : '#3F1F1F',
+                    color: theme === 'light' ? '#B91C1C' : '#FCA5A5',
+                    borderColor: theme === 'light' ? '#FCA5A5' : '#7F1D1D'
+                  }}>
+                  <LogOut size={14} /> {viewT.logoutBtn}
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={() => setLoginModalOpen(true)}
+                className="flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold text-white transition-colors"
+                style={{ backgroundColor: '#0284C7' }}>
+                <LogIn size={14} /> {viewT.loginBtn}
+              </button>
+            )}
+
+            <div className="flex rounded-lg overflow-hidden h-8 border"
+                 style={{ borderColor: 'var(--color-border)', backgroundColor: theme === 'light' ? 'var(--color-bg-page)' : 'var(--color-bg-card)' }}>
+              {(['ID', 'EN', 'CN'] as const).map(l => (
+                <button
+                  key={l}
+                  onClick={() => setLang(l)}
+                  className={`px-3 text-[10px] font-bold transition-all ${lang === l ? 'bg-blue-600 text-white' : ''}`}
+                  style={lang === l ? undefined : { color: 'var(--color-text-secondary)' }}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+
+            {/* Light/Dark toggle */}
+                          <ThemeDayNightSwitch isDarkMode={isDarkMode} onToggle={toggleTheme} />
+          </div>
+        </header>
+
+        {/* Navigation Tabs (RBAC) - only when authenticated */}
+        {isAuthenticated && (
+          <div className="rounded-xl p-4 border shadow-sm" style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
+            <div className="flex items-center gap-4 overflow-x-auto">
+              <button
+                onClick={() => setActiveTab('mro')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap border ${activeTab === 'mro' ? 'bg-blue-600 text-white border-blue-600' : (theme === 'light' ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200' : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border-neutral-700')}`}
+              >
+                {t.tabMroData}
+              </button>
+              {(activeDept === 'GA' || activeDept === 'EHS' || activeDept === 'ADMIN ONLY') && (
+                <button
+                  onClick={() => setActiveTab('waste')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap border ${activeTab === 'waste' ? 'bg-blue-600 text-white border-blue-600' : (theme === 'light' ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200' : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border-neutral-700')}`}
+                >
+                  {t.tabWasteScrap}
+                </button>
+              )}
+              {(activeDept === 'PMC' || activeDept === 'PMC-CELL' || activeDept === 'PMC-MODULE' || activeDept === 'ADMIN ONLY') && (
+                <button
+                  onClick={() => setActiveTab('master')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap border ${activeTab === 'master' ? 'bg-blue-600 text-white border-blue-600' : (theme === 'light' ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200' : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border-neutral-700')}`}
+                >
+                  {t.tabItemMaster}
+                </button>
+              )}
+              {(activeDept === 'IT' || activeDept === 'ADMIN ONLY') && (
+                <button
+                  onClick={() => setActiveTab('users')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap border ${activeTab === 'users' ? 'bg-blue-600 text-white border-blue-600' : (theme === 'light' ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200' : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border-neutral-700')}`}
+                >
+                  {t.tabUserManagement}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Filter panel (6 Parameters) */}
+        {activeTab === 'mro' ? (
+        <>
+        <div className="rounded-xl p-5 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4 shadow-lg border"
+             style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>{t.fromDate}</label>
+            <CustomDatePicker
+              value={draftFilters.from}
+              onChange={(val) => setDraftFilters(p => ({ ...p, from: val }))}
+              theme={theme === 'dark' ? 'dark' : 'light'}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>{t.toDate}</label>
+            <CustomDatePicker
+              value={draftFilters.to}
+              onChange={(val) => setDraftFilters(p => ({ ...p, to: val }))}
+              theme={theme === 'dark' ? 'dark' : 'light'}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>{t.issuedNo}</label>
+            <input type="text" placeholder={t.issuedNoPlaceholder} value={draftFilters.issuedNo} onChange={e => setDraftFilters(p => ({ ...p, issuedNo: e.target.value }))}
+                   className="w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500" />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>{t.itemNo}</label>
+            <input type="text" placeholder={t.itemNoPlaceholder} value={draftFilters.itemNo} onChange={e => setDraftFilters(p => ({ ...p, itemNo: e.target.value }))}
+                   className="w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500" />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>{t.wasteScrap}</label>
+            <select value={draftFilters.status} onChange={e => setDraftFilters(p => ({ ...p, status: e.target.value as ScrapStatus | "ALL" }))}
+                    className="w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500">
+              <option value="ALL">{t.all}</option>
+              {SCRAP_CATEGORIES.map(s => <option key={s} value={s}>{s === "In use" ? t.inUse : `${t.scrap}: ${s}`}</option>)}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>{t.category}</label>
+            <select value={draftFilters.category} onChange={e => setDraftFilters(p => ({ ...p, category: e.target.value }))}
+                    className="w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500">
+              <option value="ALL">{t.all}</option>
+              {getCategoryOptions(masterItems).map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+
+          {activeDept === "ADMIN ONLY" && (
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: '#D97706' }}>{t.adminDept}</label>
+              <select value={draftFilters.adminDept} onChange={e => setDraftFilters(p => ({ ...p, adminDept: e.target.value as Department | "ALL" }))}
+                      className="w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500 cursor-pointer">
+                <option value="ALL">{t.allDepartments}</option>
+                {DEPARTMENTS.filter(d => d !== "ADMIN ONLY").map(d => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </div>
+          )}
+
+          <div className="flex items-end gap-2">
+            <button onClick={() => { handleApplyFilter(); triggerLoading(); }} className="flex-1 flex items-center justify-center gap-1.5 text-white font-bold text-xs h-9 rounded-lg transition-colors"
+                    style={{ backgroundColor: '#5CB85C' }}>
+              {t.btnFind}
+            </button>
+            <button onClick={handleResetFilter}
+                    className="px-3 rounded-lg h-9 transition-colors border"
+                    style={{ backgroundColor: theme === 'light' ? 'var(--color-bg-page)' : 'var(--color-bg-card)', color: 'var(--color-text-primary)', borderColor: 'var(--color-border)' }}
+                    title={t.resetTitle}><History size={16} /></button>
+          </div>
+        </div>
+
+        {/* Toolbar actions — Add new / Edit / Delete only (no Export) */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={() => setIsAddModalOpen(true)}
+                  className="flex items-center gap-2 px-4 py-2 text-white font-bold text-xs rounded-lg transition-all active:scale-95"
+                  style={{ backgroundColor: '#0284C7' }}>
+            <Plus size={16} /> {t.btnAdd}
+          </button>
+          <button disabled={!selectedId} onClick={() => {
+                      const rec = filteredRecords.find(r => r.id === selectedId);
+                      if (rec) setEditStatus(rec.status);
+                      setIsEditModalOpen(true);
+                    }}                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed border"
+                  style={{
+                    backgroundColor: theme === 'light' ? 'var(--color-bg-page)' : 'var(--color-bg-card)',
+                    color: 'var(--color-text-primary)',
+                    borderColor: 'var(--color-border)'
+                  }}>
+            <Pencil size={14} style={{ color: 'var(--color-text-link)' }} /> {t.btnEdit}
+          </button>
+          <button disabled={!selectedId || (deleteLocked && activeDept !== "ADMIN ONLY")} onClick={() => handleDelete()}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all disabled:opacity-30 disabled:cursor-not-allowed border ${theme === 'light' ? 'bg-red-50 text-red-600 border-red-300 hover:bg-red-100 hover:text-red-700' : 'bg-neutral-800 text-neutral-300 border-neutral-700 hover:bg-red-950/30 hover:text-red-400'}`}>
+            <Trash2 size={14} /> {t.btnDelete}
+          </button>
+        </div>
+
+        {/* Delete 3-day rule hint */}
+        <div className="rounded-lg px-3 py-2 text-[10px] flex items-start gap-2 border"
+             style={{
+               backgroundColor: isDarkMode ? '#27272A' : '#FEF3C7',
+               borderColor: isDarkMode ? '#3F3F46' : '#FDE68A',
+               color: isDarkMode ? '#E4E4E7' : '#92400E'
+             }}>
+          <ClockIcon size={12} className="mt-0.5 shrink-0" />
+          <span>{t.deleteHint}</span>
+        </div>
+
+        {/* Pagination Bar (Top) */}
+        <div className={`flex flex-wrap items-center justify-between gap-3 mb-3 px-4 py-2.5 rounded-xl border ${isDarkMode ? 'bg-neutral-900/80 border-neutral-800 text-neutral-400' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
+          <div className="text-[11px] font-mono">
+            {t.records}: <span className={`font-bold ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`}>{startRow} - {endRow}</span> {t.of} {recordCount}
+            <span className="mx-2">|</span>
+            {t.page} <span className={`font-bold ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`}>{currentPage}</span> {t.of} {totalPages}
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 text-[10px] font-semibold">
+              <span>{t.show}</span>
+              <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value) as 25|50|100|500); setCurrentPage(1); }}
+                      className={`rounded px-1.5 py-0.5 border text-xs focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 ${theme === 'light' ? 'bg-white border-slate-300 text-slate-900' : 'bg-neutral-800 border-neutral-700 text-neutral-100'}`}>
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+                <option value={500}>500</option>
+              </select>
+              <span>{t.rows}</span>
+            </div>
+            <div className={`flex items-center border rounded overflow-hidden ${theme === 'light' ? 'border-slate-300' : 'border-neutral-700'}`}>
+              <button onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                      disabled={currentPage === 1}
+                      className={`px-2 py-1.5 disabled:opacity-30 transition-colors border-r ${theme === 'light' ? 'border-slate-300 hover:bg-slate-100' : 'border-neutral-700 hover:bg-neutral-800'}`}>
+                <ChevronLeft size={14} />
+              </button>
+              <div className={`px-3 py-1.5 text-[11px] font-bold ${theme === 'light' ? 'bg-white text-slate-900' : 'bg-neutral-800 text-neutral-100'}`}>
+                {currentPage} / {totalPages}
+              </div>
+              <button onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+                      disabled={currentPage >= totalPages}
+                      className={`px-2 py-1.5 disabled:opacity-30 transition-colors border-l ${theme === 'light' ? 'border-slate-300 hover:bg-slate-100' : 'border-neutral-700 hover:bg-neutral-800'}`}>
+                <ChevronRight size={14} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Data table */}
+        <div className="rounded-xl overflow-hidden shadow-lg border" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-card)' }}>
+          <div className="relative overflow-x-auto rounded-t-xl border border-slate-200 dark:border-neutral-800 overflow-hidden">
+        {isLoading && (
+            <div className={`absolute inset-0 z-20 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
+              <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
+            </div>
+        )}
+            <table className="w-full text-left border-collapse min-w-[1680px]">
+              <thead className="text-[11px] font-bold uppercase tracking-wider bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100">
+                <tr>
+                  <th className="px-4 py-3.5 w-12 text-center whitespace-nowrap">{t.colSel}</th>
+                  <th className="px-4 py-3.5 w-12 text-center whitespace-nowrap">{t.colNo}</th>
+                  <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.colDept}</th>
+                  <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.colIssuedNo}</th>
+                  <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.colIssuedDate}</th>
+                  <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.colAge}</th>
+                  <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.colItemNo}</th>
+                  <th className="px-4 py-3.5 text-left min-w-[260px]">{t.colItemName}</th>
+                  <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.colCategory}</th>
+                  <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.colUom}</th>
+                  <th className="px-4 py-3.5 text-right whitespace-nowrap tabular-nums">{t.colQty}</th>
+                  <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.colApplicant}</th>
+                  <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.colStoreLoc}</th>
+                  <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.colWaste}</th>
+                </tr>
+              </thead>
+              <tbody className="text-[11px] divide-y divide-slate-200 dark:divide-neutral-800">
+                {pagedRecords.length > 0 ? pagedRecords.map((rec, i) => {
+                  const age = getAgeStatus(rec.createdAtMs);
+                  const isSelected = selectedId === rec.id;
+                  const item = masterItems[rec.itemNo];
+                  return (
+                    <tr key={rec.id} onClick={() => setSelectedId(rec.id)}
+                        className="cursor-pointer transition-colors"
+                        style={{ backgroundColor: isSelected ? (theme === 'light' ? '#EFF6FF' : '#1E3A8A40') : undefined }}>
+                      <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle">
+                        <div className={`w-3.5 h-3.5 mx-auto rounded-full border flex items-center justify-center transition-all ${isSelected ? 'bg-blue-600 border-blue-600' : ''}`}
+                             style={isSelected ? undefined : { borderColor: '#9CA3AF' }}>
+                          {isSelected && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono" style={{ color: 'var(--color-text-secondary)' }}>{startRow + i}</td>
+                      <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle">
+                        <span className={`px-1.5 py-0.5 rounded font-mono font-bold text-[9px] ${
+                          theme === 'light'
+                            ? 'bg-slate-100 text-slate-900 border border-slate-200'
+                            : 'bg-neutral-800 text-neutral-100 border border-neutral-700'
+                        }`}>{rec.dept}</span>
+                      </td>
+                      <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono font-bold">{rec.issuedNo}</td>
+                      <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono" style={{ color: 'var(--color-text-secondary)' }}>{rec.date}</td>
+                      <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle">
+                        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] font-bold whitespace-nowrap ${age.isExpired ? 'bg-rose-100 text-rose-700' : 'bg-green-100 text-green-700'}`}>
+                          <ClockIcon size={10} />{formatAge(age)}{age.isExpired && ` (${t.locked})`}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono font-bold">{rec.itemNo}</td>
+                      <td className="px-4 py-3.5 min-w-[260px] align-middle">
+                        {/* Stacked vertically — active language is the bold primary line; others are small sub-lines. Never overlaps. */}
+                        <div className="flex flex-col gap-0.5 leading-snug">
+                          {lang === 'ID' && (
+                            <>
+                              <div className="font-bold" style={{ color: 'var(--color-text-primary)' }}>{resolveItemName(item, lang, rec.itemNo)}</div>
+                              <div className="text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>[EN] {resolveItemName(item, 'EN')}</div>
+                              <div className="text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>[CN] {resolveItemName(item, 'CN')}</div>
+                            </>
+                          )}
+                          {lang === 'EN' && (
+                            <>
+                              <div className="font-bold" style={{ color: 'var(--color-text-primary)' }}>{resolveItemName(item, 'EN')}</div>
+                              <div className="text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>[ID] {resolveItemName(item, lang, rec.itemNo)}</div>
+                              <div className="text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>[CN] {resolveItemName(item, 'CN')}</div>
+                            </>
+                          )}
+                          {lang === 'CN' && (
+                            <>
+                              <div className="font-bold" style={{ color: 'var(--color-text-primary)' }}>{resolveItemName(item, 'CN')}</div>
+                              <div className="text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>[EN] {resolveItemName(item, 'EN')}</div>
+                              <div className="text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>[ID] {resolveItemName(item, lang, rec.itemNo)}</div>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle" style={{ color: 'var(--color-text-secondary)' }}>{item?.category ?? '-'}</td>
+                      <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono" style={{ color: 'var(--color-text-secondary)' }}>{rec.uom}</td>
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap tabular-nums align-middle font-mono font-bold">{rec.qty}</td>
+                      <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle">{rec.applicant}</td>
+                      <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono" style={{ color: 'var(--color-text-secondary)' }}>{rec.location}</td>
+                      <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle">
+                        <span className={`px-2 py-1 rounded-md text-[9px] font-bold inline-flex items-center gap-1.5 ${rec.status === 'In use' ? 'bg-green-100 text-green-700 border border-green-200' : 'bg-rose-100 text-rose-700 border border-rose-200'}`}>
+                          <div className={`w-1.5 h-1.5 rounded-full ${rec.status === 'In use' ? 'bg-green-500' : 'bg-rose-500'}`} />
+                          {rec.status === 'In use' ? t.inUse : rec.status}
+                        </span>
+                      </td>
+
+                    </tr>
+                  );
+                }) : (
+                  <tr>
+                    <td colSpan={15} className="py-20 text-center italic" style={{ color: 'var(--color-text-secondary)' }}>
+                      {t.noData} <strong>{activeDept}</strong>.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+        </>
+        ) : activeTab === 'waste' ? (
+          <WasteScrapManagement lang={lang} theme={theme} mroRecords={mroRecords} setMroRecords={setMroRecords} activeDept={activeDept} showToast={showToast} />
+        ) : activeTab === 'master' ? (
+          <ItemMasterManagement lang={lang} theme={theme} currentDept={activeDept} />
+        ) : (
+          <UserManagement lang={lang} theme={theme} currentDept={activeDept} />
+        )}
+      </div>
+
+      {/* ===================== MODAL ADD NEW ===================== */}
+      <div className={`fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto ${isAddModalOpen ? '' : 'hidden'}`}>
+        <div className="fixed inset-0" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }} onClick={() => setIsAddModalOpen(false)} />
+        <div className="relative w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border shadow-2xl z-10"
+             style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}>
+          <div className="shrink-0 flex items-center justify-between gap-2 px-6 py-4 border-b" style={{ borderColor: 'var(--color-border)' }}>
+            <h2 className="text-lg font-bold">{t.addTitle}</h2>
+            <button type="button" onClick={() => setIsAddModalOpen(false)} className="p-1 rounded-lg hover:opacity-70" style={{ color: 'var(--color-text-secondary)' }}><X size={20} /></button>
+          </div>
+          <div className="flex-1 overflow-y-auto px-6 py-4">
+          <p className="text-[10px] mb-4" style={{ color: 'var(--color-text-secondary)' }}>{t.addDesc}</p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <div>
+              <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.labelDept}</label>
+              {activeDept !== 'ADMIN ONLY' ? (
+              <div className={`w-full rounded-lg px-3 py-2 border text-xs cursor-not-allowed flex items-center gap-2 ${isDarkMode ? 'bg-neutral-800/80 border-neutral-700 text-neutral-300' : 'bg-slate-100 border-slate-300 text-slate-700'}`}>
+              <Lock size={12} />
+              <span className="font-mono font-bold">{activeDept}</span>
+              </div>
+              ) : (
+                <select className="w-full rounded-lg px-3 py-2 border text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                        style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-card)', color: 'var(--color-text-primary)' }}>
+                  {DEPARTMENTS.filter(d => d !== 'ADMIN ONLY').map(d => <option key={d} value={d}>{d}</option>)}
+                </select>
+              )}
+            </div>
+            <div className="relative">
+              <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.labelItemNo}</label>
+              <div className="relative">
+                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--color-text-secondary)' }} />
+                <input
+                  type="text"
+                  value={itemQuery}
+                  onChange={e => { setItemQuery(e.target.value); setShowItemList(true); }}
+                  onFocus={() => setShowItemList(true)}
+                  placeholder={t.searchItemPlaceholder}
+                  className="w-full rounded-lg pl-8 pr-8 py-2 border text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-card)', color: 'var(--color-text-primary)' }}
+                />
+                {selectedItem && (
+                  <button type="button" onClick={() => { setSelectedItem(null); setItemQuery(''); }}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 hover:bg-black/10"
+                          style={{ color: 'var(--color-text-secondary)' }} title={t.clearItem}>
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+
+              {showItemList && (
+                <div className="absolute top-full left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-lg border shadow-xl z-20"
+                     style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
+                  {filteredItems.length === 0 && (
+                    <div className="px-3 py-2 text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>{t.noItemFound}</div>
+                  )}
+                  {filteredItems.map(([code, item]) => (
+                    <button key={code} type="button"
+                            onClick={() => { setSelectedItem(code); setItemQuery(code); setShowItemList(false); }}
+                            className={`w-full text-left px-3 py-2 border-b last:border-b-0 transition-colors ${theme === 'light' ? 'hover:bg-blue-50' : 'hover:bg-neutral-800'}`}
+                            style={{ borderColor: 'var(--color-border)' }}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] font-bold" style={{ color: 'var(--color-text-link)' }}>{code}</span>
+                        <span className="text-[10px] font-bold whitespace-nowrap" style={{ color: '#15803D' }}>
+                          {t.availableQty}: {getAvailableQty(code, mroRecords, masterItems)} {item.uom}
+                        </span>
+                      </div>
+                      <div className="text-[10px] leading-snug mt-0.5" style={{ color: 'var(--color-text-primary)' }}>{resolveItemName(item, 'EN', code)}</div>
+                      <div className="text-[9px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>{resolveItemName(item, 'CN', code)}</div>
+                      <div className="text-[9px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>{resolveItemName(item, 'ID', code)}</div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Master Item Info Box */}
+          {currentMasterItem && (
+            <div className={`rounded-lg p-3 mb-4 grid grid-cols-3 gap-4 text-[10px] border ${isDarkMode ? 'bg-neutral-900 border-neutral-700' : 'bg-white border-slate-200'}`}>
+              <div>
+                <div className="font-bold uppercase text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>{t.itemCategory}</div>
+                <div className="font-mono text-sm" style={{ color: '#166534' }}>{currentMasterItem.category}</div>
+              </div>
+              <div>
+                <div className="font-bold uppercase text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>{t.uom}</div>
+                <div className="font-mono text-sm" style={{ color: '#166534' }}>{currentMasterItem.uom}</div>
+              </div>
+              <div>
+                <div className="font-bold uppercase text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>{t.availableQty}</div>
+                <div className="font-mono text-sm font-bold" style={{ color: '#15803D' }}>{getAvailableQty(selectedItem, mroRecords, masterItems)}</div>
+              </div>
+            </div>
+          )}
+
+          <div className="mb-4">
+            <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.issuedListItems}</label>
+            <div className="relative overflow-x-auto rounded-t-xl border border-slate-200 dark:border-neutral-800 overflow-hidden">
+        {isLoading && (
+            <div className={`absolute inset-0 z-20 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
+              <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
+            </div>
+        )}
+              <table className="w-full text-xs border-collapse min-w-[1100px]">
+                <thead className="text-[11px] font-bold uppercase tracking-wider bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100">
+                  <tr>
+                    <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.tblNo}</th>
+                    <th className="px-4 py-3.5 text-left min-w-[180px] whitespace-nowrap">{t.tblApplicant}</th>
+                    <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.tblIssuedNo}</th>
+                    <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.tblDate}</th>
+                    <th className="px-4 py-3.5 text-right whitespace-nowrap tabular-nums">{t.tblQty}</th>
+                    <th className="px-4 py-3.5 text-left whitespace-nowrap min-w-[130px]">{t.tblStoreLoc}</th>
+                    <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.tblAction}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
+                  {issuedRows.map((row, idx) => (
+                    <tr key={row.id}>
+                      <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500">{idx + 1}</td>
+                      <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle min-w-[180px]">
+                        <select className="w-full rounded-lg px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                                style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-primary)', backgroundColor: 'var(--color-bg-page)' }}
+                                value={row.applicant}
+                                onChange={e => {
+                                  const next = [...issuedRows];
+                                  next[idx] = { ...next[idx], applicant: e.target.value };
+                                  setIssuedRows(next);
+                                }}>
+                          {getApplicants(activeDept).map(name => (
+                            <option key={name}>{name}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle min-w-[145px]">
+                        <input type="text" className="w-full rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                               value={row.issuedNo}
+                               placeholder="ISS-2026-..."
+                               onChange={e => {
+                                 const next = [...issuedRows];
+                                 next[idx] = { ...next[idx], issuedNo: e.target.value };
+                                 setIssuedRows(next);
+                               }}
+                               style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-primary)', backgroundColor: 'var(--color-bg-page)' }} />
+                      </td>
+                      <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle">
+                        <CustomDatePicker
+                          value={row.issuedDate}
+                          onChange={(val) => {
+                            const next = [...issuedRows];
+                            next[idx] = { ...next[idx], issuedDate: val };
+                            setIssuedRows(next);
+                          }}
+                          theme={theme === 'dark' ? 'dark' : 'light'}
+                        />
+                      </td>
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap tabular-nums align-middle">
+                        <input type="number" min="1" className="w-full rounded-lg px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                               defaultValue={row.qty}
+                               onChange={e => {
+                                 const next = [...issuedRows];
+                                 next[idx] = { ...next[idx], qty: Number(e.target.value) };
+                                 setIssuedRows(next);
+                               }}
+                               style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-primary)', backgroundColor: 'var(--color-bg-page)' }} />
+                      </td>
+                      <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle min-w-[130px]">
+                        <select className="w-full rounded-lg px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 min-w-[130px]"
+                                style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-primary)', backgroundColor: 'var(--color-bg-page)' }}
+                                defaultValue={row.storeLoc}
+                                onChange={e => {
+                                  const next = [...issuedRows];
+                                  next[idx] = { ...next[idx], storeLoc: e.target.value };
+                                  setIssuedRows(next);
+                                }}>
+                          <option value="TMAI-001">TMAI-001</option>
+                          <option value="TMAI-002">TMAI-002</option>
+                          <option value="TMAI-003">TMAI-003</option>
+                        </select>
+                      </td>
+                      <td className="px-3 py-2 border text-center" style={{ borderColor: 'var(--color-border)' }}>
+                        <button type="button"
+                                disabled={issuedRows.length <= 1}
+                                onClick={() => setIssuedRows(prev => prev.filter((_, i) => i !== idx))}
+                                className="font-bold text-[12px] px-1.5 py-0.5 rounded transition-colors"
+                                style={{ color: issuedRows.length > 1 ? 'var(--color-text-danger)' : 'var(--color-border)' }}>
+                          &times;
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <button type="button" onClick={() => setIssuedRows(prev => [...prev, {
+              id: Date.now() + Math.random(),
+              applicant: getApplicants(activeDept)[0] || 'MRO Staff',
+              lotNo: 'LOT-HP-809',
+              issuedNo: `ISS-2026-${String(prev.length + 1).padStart(3, '0')}`,
+              issuedDate: new Date().toISOString().split('T')[0],
+              qty: 1,
+              storeLoc: 'TMAI-001'
+            }])} className="mt-2 flex items-center gap-2 text-xs font-bold hover:underline" style={{ color: 'var(--color-text-link)' }}>
+              <Plus size={14} /> {t.addRow}
+            </button>
+          </div>
+
+          <div className="rounded-lg p-3 text-[11px] mb-4 border"
+               style={{ backgroundColor: isDarkMode ? '#27272A' : '#F4F4F5', borderColor: isDarkMode ? '#3F3F46' : '#D4D4D8', color: isDarkMode ? '#D4D4D8' : '#3F3F46' }}>
+            {t.validateMsg}
+          </div>
+
+          </div>
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-card)' }}>
+            <button type="button" onClick={() => setIsAddModalOpen(false)} className="px-4 py-2 rounded-lg border text-xs font-bold"
+                    style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}>{t.btnCancel}</button>
+            <button type="button" disabled={addSaveBlocked} onClick={handleSaveMro} className="px-4 py-2 rounded-lg text-white text-xs font-bold hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed" style={{ backgroundColor: '#0284C7' }}>{t.btnSave}</button>
+          </div>
+        </div>
+      </div>
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-[60] rounded-lg px-4 py-3 text-xs font-bold text-white shadow-xl" style={{ backgroundColor: 'var(--color-bg-card)', color: 'var(--color-text-primary)', border: '1px solid var(--color-border)' }}>
+          {toast}
+        </div>
+      )}
+      <ConfirmModal
+        open={showDeleteModal}
+        isDarkMode={isDarkMode}
+        title={t.confirmTitle}
+        description={t.confirmDesc}
+        confirmLabel={lang === 'ID' ? 'Ya, Hapus' : lang === 'CN' ? '确认删除' : 'Yes, Delete'}
+        cancelLabel='Batal'
+        details={(() => {
+          const rec = deleteTargetId != null ? mroRecords.find(r => r.id === deleteTargetId) : undefined;
+          if (!rec) return [];
+          const item = masterItems[rec.itemNo];
+          const itemName = item ? resolveItemName(item, lang) : rec.itemNo;
+          return [
+            { label: t.tblIssuedNo || 'NO. PENGELUARAN', value: rec.issuedNo || rec.id.toString() },
+            { label: 'NAMA BARANG', value: itemName || '-' },
+          ];
+        })()}
+        onConfirm={() => {
+          if (!deleteTargetId) return;
+          setShowDeleteModal(false);
+          setIsSubmitting(true);
+          setTimeout(() => {
+            mroApi.deleteRecord(deleteTargetId).then(() => {
+              setMroRecords(prev => prev.filter(r => r.id !== deleteTargetId));
+              setSelectedId(null);
+              setDeleteTargetId(null);
+            }).catch(() => {}).finally(() => setIsSubmitting(false));
+          }, 450);
+        }}
+        onCancel={() => {
+          setShowDeleteModal(false);
+          setDeleteTargetId(null);
+        }}
+      />
+
+      {/* ===================== MODAL UPDATE (EDIT WASTE/SCRAP) ===================== */}
+      <div className={`fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto ${isEditModalOpen ? '' : 'hidden'}`}>
+        <div className="fixed inset-0" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }} onClick={() => setIsEditModalOpen(false)} />
+        <div className="relative w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border shadow-2xl z-10"
+             style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}>
+          <div className="shrink-0 flex items-center justify-between gap-2 px-6 py-4 border-b" style={{ borderColor: 'var(--color-border)' }}>
+            <h2 className="text-lg font-bold">{t.editTitle}</h2>
+            <button onClick={() => setIsEditModalOpen(false)} className="p-1 rounded-lg hover:opacity-70" style={{ color: 'var(--color-text-secondary)' }}><X size={20} /></button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
+            {(() => {
+              const selRec = mroRecords.find(r => r.id === selectedId);
+              return (
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.colIssuedNo}</label>
+                <div className="rounded px-3 py-2 font-mono text-sm" style={{ backgroundColor: isDarkMode ? '#27272A' : '#F4F4F5', border: `1px solid ${isDarkMode ? '#3F3F46' : '#D4D4D8'}`, color: isDarkMode ? '#D4D4D8' : '#3F3F46' }}>{selRec?.issuedNo ?? '-'}</div>
+              </div>
+              <div>
+                <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.editIssuedDate}</label>
+                <div className="rounded px-3 py-2 font-mono text-sm" style={{ backgroundColor: isDarkMode ? '#27272A' : '#F4F4F5', border: `1px solid ${isDarkMode ? '#3F3F46' : '#D4D4D8'}`, color: isDarkMode ? '#D4D4D8' : '#3F3F46' }}>{selRec?.date ?? '-'}</div>
+              </div>
+              <div>
+                <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.colItemNo}</label>
+                <div className="rounded px-3 py-2 font-mono text-sm" style={{ backgroundColor: isDarkMode ? '#27272A' : '#F4F4F5', border: `1px solid ${isDarkMode ? '#3F3F46' : '#D4D4D8'}`, color: isDarkMode ? '#D4D4D8' : '#3F3F46' }}>{selRec?.itemNo ?? '-'}</div>
+              </div>
+              <div>
+                <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.editUom}</label>
+                <div className="rounded px-3 py-2 font-mono text-sm" style={{ backgroundColor: isDarkMode ? '#27272A' : '#F4F4F5', border: `1px solid ${isDarkMode ? '#3F3F46' : '#D4D4D8'}`, color: isDarkMode ? '#D4D4D8' : '#3F3F46' }}>{selRec?.uom ?? '-'}</div>
+              </div>
+            </div>
+              );
+            })()}
+
+            <div>
+              <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.editScrapClass}</label>
+              <div className="grid grid-cols-3 gap-2">
+                {SCRAP_CATEGORIES.map(status => {
+                  const isActive = editStatus === status;
+                  const activeClass = status === 'In use'
+                    ? (isDarkMode ? 'border-emerald-500 bg-emerald-950/60 ring-2 ring-emerald-500/30' : 'border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500/30')
+                    : (isDarkMode ? 'border-rose-500 bg-rose-950/60 ring-2 ring-rose-500/30' : 'border-rose-500 bg-rose-50 ring-2 ring-rose-500/30');
+                  return (
+                    <button key={status} type="button" onClick={() => setEditStatus(status)}
+                            className={`border rounded-lg p-2.5 text-[10px] font-bold transition-all flex flex-col items-center gap-1 ${isActive ? activeClass : ''}`}
+                            style={{ borderColor: isActive ? undefined : 'var(--color-border)', backgroundColor: isActive ? undefined : (isDarkMode ? 'var(--color-bg-input)' : 'var(--color-bg-hover)'), color: 'var(--color-text-primary)' }}>
+                      <span className={`w-2 h-2 rounded-full ${status === 'In use' ? 'bg-green-500' : 'bg-rose-500'}`} />
+                      <span>{status === 'In use' ? t.inUse : status}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.editStoreLoc}</label>
+                <input type="text" value={editStoreLoc} onChange={e => setEditStoreLoc(e.target.value)} className="w-full rounded-lg px-3 py-2 border text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                       style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-card)', color: 'var(--color-text-primary)' }} />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.editQty}</label>
+                <input type="number" min="1" value={editQty} onChange={e => setEditQty(Number(e.target.value))} className="w-full rounded-lg px-3 py-2 border text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                       style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-card)', color: 'var(--color-text-primary)' }} />
+              </div>
+            </div>
+            <div className="mt-3">
+              <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.editApplicant}</label>
+              <select value={editApplicant} onChange={e => setEditApplicant(e.target.value)}
+                      className="w-full rounded-lg px-3 py-2 border text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-card)', color: 'var(--color-text-primary)' }}>
+                {(() => {
+                  const list = getApplicants(activeDept);
+                  const opts = editApplicant && !list.includes(editApplicant) ? [editApplicant, ...list] : list;
+                  return opts.map(name => (<option key={name} value={name}>{name}</option>));
+                })()}
+              </select>
+            </div>
+          </div>
+
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-card)' }}>
+            <button onClick={() => setIsEditModalOpen(false)} className="px-4 py-2 rounded-lg border text-xs font-bold"
+                    style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}>{t.btnCancel}</button>
+            <button disabled={editQty < 1 || !editStoreLoc || editQtyExceeds} onClick={handleUpdateMro} className="px-4 py-2 rounded-lg text-white text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed" style={{ backgroundColor: '#0284C7' }}>{t.btnUpdate}</button>
+          </div>
+        </div>
+      </div>
+
+      {/* Watermark (static footer at bottom of page, right-aligned, no longer floating) */}
+      <div className="max-w-[1440px] mx-auto mt-2 text-right">
+        <div className="px-3 py-1.5 rounded-lg font-mono text-[10px] font-bold select-none inline-block pointer-events-none"
+             style={{
+               backgroundColor: theme === 'light' ? 'rgba(37, 99, 235, 0.10)' : 'rgba(0,0,0,0.30)',
+               color: theme === 'light' ? 'var(--color-text-secondary)' : 'var(--color-text-primary)',
+               border: `1px solid var(--color-border)`
+             }}>
+          {t.wmDept}: <span className="font-bold">{activeDept}</span> • {formatJSTime(jumpserverTime)} (Jumpserver)
+        </div>
+      </div>
+      {isSubmitting && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 backdrop-blur-[1px]">
+          <div className={`px-8 py-6 rounded-2xl shadow-2xl border ${isDarkMode ? 'bg-neutral-900 border-neutral-800' : 'bg-white border-slate-200'}`}>
+            <SquareLoader label={lang === 'ID' ? 'Memproses...' : lang === 'CN' ? '处理中...' : 'Processing...'} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
