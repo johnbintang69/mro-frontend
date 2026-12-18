@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Search, ChevronLeft, ChevronRight, History } from 'lucide-react';
 import { SquareLoader } from '../components/SquareLoader';
 import { mroApi, resolveItemName } from '../services/mroApi';
+import { ITEM_CATEGORY_LABELS } from '../data/itemCategoryReference';
 import { DashboardSummary } from '../components/DashboardSummary';
 import { CustomDatePicker } from '../components/CustomDatePicker';
 
@@ -288,26 +289,26 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRe
           </div>
         </div>
 
-        <div className="relative overflow-x-auto rounded-t-xl border border-slate-200 dark:border-neutral-800 overflow-hidden">
+        <div className="relative overflow-auto max-h-[68vh] rounded-t-xl border border-slate-200 dark:border-neutral-800 table-scrollbar">
           {isLoading && (
-            <div className={`absolute inset-0 z-20 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
+            <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
               <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
             </div>
           )}
-          <table className="w-full text-xs border-collapse min-w-[1100px]">
-            <thead className="text-[11px] font-bold uppercase tracking-wider bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100">
+          <table className="w-full text-xs border-separate border-spacing-0 min-w-[1100px]">
+            <thead className="text-[11px] font-bold uppercase tracking-wider">
               <tr>
-                <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.no}</th>
-                <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.colIssuedNo}</th>
-                <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.colIssuedDate}</th>
-                <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.colItemNo}</th>
-                <th className="px-4 py-3.5 text-left min-w-[260px]">{t.colItemName}</th>
-                <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.colCategory}</th>
-                <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.colUom}</th>
-                <th className="px-4 py-3.5 text-right whitespace-nowrap tabular-nums">{t.colQty}</th>
+                <th className="sticky top-0 left-0 z-30 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.no}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colIssuedNo}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colIssuedDate}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colItemNo}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left min-w-[260px] bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colItemName}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colCategory}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colUom}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-right whitespace-nowrap tabular-nums bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colQty}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
+            <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
               {pagedRecords.length > 0 ? pagedRecords.map((rec, i) => {
                 const item = masterItems[rec.itemNo];
                 const nameId = resolveItemName(item, 'ID', rec.itemNo);
@@ -315,7 +316,7 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRe
                 const nameCn = resolveItemName(item, 'CN', rec.itemNo);
                 return (
                   <tr key={rec.id} className={`${isDarkMode ? 'hover:bg-neutral-800/50' : 'hover:bg-slate-50'}`}>
-                    <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono" style={{ color: 'var(--color-text-secondary)' }}>
+                    <td className={`sticky left-0 z-10 px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono ${isDarkMode ? 'bg-neutral-900' : 'bg-white'}`} style={{ color: 'var(--color-text-secondary)' }}>
                       {startRow + i}
                     </td>
                     <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono font-semibold" style={{ color: 'var(--color-text-primary)' }}>
@@ -328,15 +329,35 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRe
                       {rec.itemNo}
                     </td>
                     <td className="px-4 py-3.5 text-left min-w-[260px] align-middle">
-                      <div className="font-semibold" style={{ color: 'var(--color-text-primary)' }}>{nameId}</div>
-                      <div className="text-[10px] mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>[EN] {nameEn}</div>
-                      <div className="text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>[CN] {nameCn}</div>
+                      <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>
+                        [EN] {item?.nameEN || item?.nameID || rec.itemNo}
+                      </div>
+                      <div className="text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>
+                        [CN] {item?.nameCN || '— [CN] belum diisi —'}
+                      </div>
                     </td>
-                    <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle" style={{ color: 'var(--color-text-secondary)' }}>
-                      {item?.category ?? '-'}
+                    <td className="px-4 py-3.5 text-left align-middle">
+                      {(() => {
+                        const code = item?.item_category || (typeof item?.category === 'string' && item.category.startsWith('IC') ? item.category : '');
+                        const cat = code ? ITEM_CATEGORY_LABELS[code] : null;
+                        if (cat) {
+                          return (
+                            <div className="flex flex-col leading-tight">
+                              <span className="font-medium" style={{ color: 'var(--color-text-primary)' }}>{cat.ref} - {cat.EN}</span>
+                              <span className="text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>{cat.CN}</span>
+                            </div>
+                          );
+                        }
+                        return <span style={{ color: 'var(--color-text-secondary)' }}>{item?.category ?? '—'}</span>;
+                      })()}
                     </td>
-                    <td className="px-4 py-3.5 text-center font-mono" style={{ color: 'var(--color-text-secondary)' }}>
-                      {rec.uom || item?.uom || '-'}
+                    <td className="px-4 py-3.5 text-center font-mono font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
+                      {(() => {
+                        const cn = item?.cn_uom || '';
+                        const en = item?.en_uom || rec.uom || item?.uom || '';
+                        if (cn && en) return `${cn} / ${en}`;
+                        return cn || en || '—';
+                      })()}
                     </td>
                     <td className="px-4 py-3.5 text-right whitespace-nowrap tabular-nums align-middle font-mono font-bold" style={{ color: 'var(--color-text-primary)' }}>
                       {rec.qty}

@@ -285,29 +285,29 @@ export const WasteScrapManagement: React.FC<WasteScrapManagementProps> = ({ lang
           </div>
         </div>
 
-        <div className="relative overflow-x-auto rounded-t-xl border border-slate-200 dark:border-neutral-800 overflow-hidden">
-       {isLoading && (
-         <div className={`absolute inset-0 z-20 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
-           <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
-         </div>
-       )}
-          <table className="w-full text-xs border-collapse min-w-[1100px]">
-            <thead className="text-[11px] font-bold uppercase tracking-wider bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100">
+        <div className="relative overflow-auto max-h-[68vh] rounded-t-xl border border-slate-200 dark:border-neutral-800 table-scrollbar">
+      {isLoading && (
+        <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
+          <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
+        </div>
+      )}
+          <table className="w-full text-xs border-separate border-spacing-0 min-w-[1100px]">
+            <thead className="text-[11px] font-bold uppercase tracking-wider">
               <tr>
-                <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.no}</th>
-                <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.dept}</th>
-                <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.issuedNo}</th>
-                <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.itemNo}</th>
-                <th className="px-4 py-3.5 text-left min-w-[260px]">{t.itemName}</th>
-                <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.categoryCol}</th>
-                <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.uom}</th>
-                <th className="px-4 py-3.5 text-right whitespace-nowrap tabular-nums">{t.qty}</th>
-                <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.applicant}</th>
-                <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.date}</th>
-                <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.action}</th>
+                <th className="sticky top-0 left-0 z-30 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.no}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.dept}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.issuedNo}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.itemNo}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left min-w-[260px] bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.itemName}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.categoryCol}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.uom}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-right whitespace-nowrap tabular-nums bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.qty}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.applicant}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.date}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.action}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
+            <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
               {results.length === 0 && (
                 <tr><td colSpan={11} className="px-4 py-6 text-center" style={{ color: 'var(--color-text-secondary)' }}>—</td></tr>
               )}
@@ -316,7 +316,7 @@ export const WasteScrapManagement: React.FC<WasteScrapManagementProps> = ({ lang
                 const isValidated = rec.outboundValidated === true;
                 return (
                   <tr key={rec.id} className="group transition-colors hover:bg-slate-50 dark:hover:bg-neutral-800/30">
-                    <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500">{startRow + idx}</td>
+                    <td className={`sticky left-0 z-10 px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500 ${isDarkMode ? 'bg-neutral-900 group-hover:bg-neutral-800/30' : 'bg-white group-hover:bg-slate-50'}`}>{startRow + idx}</td>
                     <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle">
                       <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold border ${isDarkMode ? 'bg-neutral-800 text-neutral-200 border-neutral-700' : 'bg-blue-50 text-blue-700 border-blue-200'}`}>
                         {rec.dept}
@@ -325,9 +325,8 @@ export const WasteScrapManagement: React.FC<WasteScrapManagementProps> = ({ lang
                     <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono font-bold">{rec.issuedNo}</td>
                     <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono font-bold text-blue-600 dark:text-blue-400">{rec.itemNo}</td>
                     <td className="px-4 py-3.5 min-w-[260px] align-middle">
-                      <div className="font-semibold">{item?.nameID || rec.itemNo}</div>
-                      {item && <div className="text-[10px] text-neutral-400 mt-0.5">[EN] {item.nameEN}</div>}
-                      {item && <div className="text-[10px] text-neutral-400 mt-0.5">[CN] {item.nameCN}</div>}
+                      <div className="font-medium leading-snug">{`[EN] ${item?.nameEN || item?.nameID || rec.itemNo}`}</div>
+                      <div className="text-[10px] text-neutral-400 leading-snug">[CN] {item?.nameCN || '— [CN] belum diisi —'}</div>
                     </td>
                     <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle">
                       <span className={`px-2 py-0.5 rounded text-[9px] font-bold border ${
@@ -340,7 +339,14 @@ export const WasteScrapManagement: React.FC<WasteScrapManagementProps> = ({ lang
                         {rec.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500">{rec.uom || item?.uom || '-'}</td>
+                    <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500">
+                      {(() => {
+                        const cn = item?.cn_uom || '';
+                        const en = item?.en_uom || rec.uom || item?.uom || '';
+                        if (cn && en) return `${cn} / ${en}`;
+                        return cn || en || '-';
+                      })()}
+                    </td>
                     <td className="px-4 py-3.5 text-right whitespace-nowrap tabular-nums align-middle font-mono font-bold text-blue-600 dark:text-blue-400">{rec.qty}</td>
                     <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle text-neutral-600 dark:text-neutral-300">{rec.applicant}</td>
                     <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono" style={{ color: 'var(--color-text-secondary)' }}>{rec.date}</td>

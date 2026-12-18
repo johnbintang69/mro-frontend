@@ -384,27 +384,27 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
       </div>
 
       {/* ===== TABLE ===== */}
-      <div className="relative overflow-x-auto rounded-xl border shadow-sm" style={{ borderColor: isDark ? '#262626' : '#e2e8f0', backgroundColor: 'var(--color-bg-card)' }}>
+      <div className="relative overflow-auto max-h-[68vh] rounded-xl border shadow-sm table-scrollbar" style={{ borderColor: isDark ? '#262626' : '#e2e8f0', backgroundColor: 'var(--color-bg-card)' }}>
         {isLoading && (
-          <div className={`absolute inset-0 z-20 flex items-center justify-center backdrop-blur-[1px] ${isDark ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
+          <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDark ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
             <SquareLoader label={t.loading} />
           </div>
         )}
 
-        <table className="w-full text-left border-collapse min-w-[1000px] text-[11px]">
-          <thead className="text-[11px] font-bold uppercase tracking-wider bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100">
+        <table className="w-full text-left border-separate border-spacing-0 min-w-[1000px] text-[11px]">
+          <thead className="text-[11px] font-bold uppercase tracking-wider">
             <tr>
-              <th className="px-3 py-3.5 text-center whitespace-nowrap w-14">{t.thPick}</th>
-              <th className="px-3 py-3.5 text-left whitespace-nowrap">{t.thItemNo}</th>
-              <th className="px-3 py-3.5 text-left min-w-[300px]">{t.thEnDesc}</th>
-              <th className="px-3 py-3.5 text-left whitespace-nowrap">{t.thUom}</th>
-              <th className="px-3 py-3.5 text-left whitespace-nowrap">{t.thCat}</th>
-              <th className="px-3 py-3.5 text-left whitespace-nowrap">{t.thHsNo}</th>
-              <th className="px-3 py-3.5 text-left whitespace-nowrap">{t.thErpCat}</th>
-              <th className="px-3 py-3.5 text-center whitespace-nowrap">{t.thStatus}</th>
+              <th className="sticky top-0 left-0 z-30 px-3 py-3.5 text-center whitespace-nowrap w-14 bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.thPick}</th>
+              <th className="sticky top-0 z-20 px-3 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.thItemNo}</th>
+              <th className="sticky top-0 z-20 px-3 py-3.5 text-left min-w-[300px] bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.thEnDesc}</th>
+              <th className="sticky top-0 z-20 px-3 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.thUom}</th>
+              <th className="sticky top-0 z-20 px-3 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.thCat}</th>
+              <th className="sticky top-0 z-20 px-3 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.thHsNo}</th>
+              <th className="sticky top-0 z-20 px-3 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.thErpCat}</th>
+              <th className="sticky top-0 z-20 px-3 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.thStatus}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
+          <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
             {pagedResults.length > 0 ? pagedResults.map(r => {
               const complete = isComplete(r);
                             const isIncomplete = (!r.en_desc || !r.en_desc.trim()) ||
@@ -424,7 +424,7 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
                   }`}
                   style={{ cursor: canUpdate ? 'pointer' : 'default' }}
                 >
-                  <td className="px-3 py-3.5 text-center align-middle" onClick={e => e.stopPropagation()}>
+                  <td className={`sticky left-0 z-10 px-3 py-3.5 text-center align-middle ${isSelected ? (isDark ? 'bg-blue-900/30' : 'bg-blue-50') : (isDark ? 'bg-neutral-900' : 'bg-white')}`} onClick={e => e.stopPropagation()}>
                     <input
                       type="radio"
                       name="mm-pick"

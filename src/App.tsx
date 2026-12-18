@@ -31,6 +31,7 @@ import { PublicCatalog } from './modals/PublicCatalog';
 import { WasteScrapManagement } from './components/WasteScrapManagement';
 import { ItemMasterManagement } from './components/ItemMasterManagement';
 import { UserManagement } from './components/UserManagement';
+import { ITEM_CATEGORY_LABELS } from './data/itemCategoryReference';
 
 import {
   DEPARTMENTS,
@@ -245,6 +246,8 @@ const I18N = {
     deleteFailed: "Gagal menghapus data.",
     saveSuccess: "Data MRO baru berhasil disimpan.",
     updateSuccess: "Data MRO berhasil diperbarui.",
+    authLoadingLogin: "Memuat dashboard...",
+    authLoadingLogout: "Keluar dari sesi...",
     // Watermark
     wmDept: "DEPT"
   },
@@ -358,6 +361,8 @@ const I18N = {
     deleteFailed: "Failed to delete the record.",
     saveSuccess: "New MRO data saved successfully.",
     updateSuccess: "MRO data updated successfully.",
+    authLoadingLogin: "Signing in...",
+    authLoadingLogout: "Signing out...",
     wmDept: "DEPT"
   },
   CN: {
@@ -470,6 +475,8 @@ const I18N = {
     deleteFailed: "删除记录失败。",
     saveSuccess: "新MRO数据已成功保存。",
     updateSuccess: "MRO数据已成功更新。",
+    authLoadingLogin: "正在登录...",
+    authLoadingLogout: "正在退出...",
     wmDept: "部门"
   }
 } as const;
@@ -486,6 +493,7 @@ export default function App() {
   const [activeDept, setActiveDept] = useState<Department>(initialSession?.currentDept ?? 'IT');
   const [currentUser, setCurrentUser] = useState<string>(initialSession?.currentUser ?? '');
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(initialSession?.isLoggedIn ?? false);
+  const [authTransition, setAuthTransition] = useState<'login' | 'logout' | null>(null);
   const [activeTab, setActiveTab] = useState<'mro' | 'waste' | 'master' | 'users'>(initialSession?.activeTab ?? 'mro');
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [publicQuery, setPublicQuery] = useState('');
@@ -495,7 +503,7 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   // Pagination
-  const [pageSize, setPageSize] = useState<25 | 50 | 100 | 500>(25);
+  const [pageSize, setPageSize] = useState<10 | 25 | 50 | 100 | 500>(10);
   const [currentPage, setCurrentPage] = useState<number>(1);
 
   // Filters — `draft` is what the user edits, `applied` is what actually filters the table
@@ -1067,11 +1075,22 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
 
           <AuthModal open={loginModalOpen} onClose={() => setLoginModalOpen(false)}
                        onAuth={(dept, email) => { 
-                         setIsAuthenticated(true); 
-                         setActiveDept(dept); 
-                         setCurrentUser(email);
-                         writeSession({ isLoggedIn: true, currentUser: email, currentDept: dept, activeTab: 'mro' });
+                         setAuthTransition('login');
+                         setTimeout(() => {
+                           setIsAuthenticated(true); 
+                           setActiveDept(dept); 
+                           setCurrentUser(email);
+                           writeSession({ isLoggedIn: true, currentUser: email, currentDept: dept, activeTab: 'mro' });
+                           setLoginModalOpen(false);
+                           setAuthTransition(null);
+                         }, 800);
                        }} t={authT} theme={theme} />
+
+          {authTransition && (
+            <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 backdrop-blur-[1px]">
+              <SquareLoader label={authTransition === 'login' ? t.authLoadingLogin : t.authLoadingLogout} />
+            </div>
+          )}
         </div>
       </div>
     );
@@ -1142,11 +1161,15 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
                   </div>
                 )}
                 <button
-                  onClick={() => { 
-                    setIsAuthenticated(false); 
-                    setSelectedId(null); 
-                    setLoginModalOpen(false); 
-                    clearSession(); 
+                  onClick={() => {
+                    setAuthTransition('logout');
+                    setTimeout(() => {
+                      setIsAuthenticated(false); 
+                      setSelectedId(null); 
+                      setLoginModalOpen(false); 
+                      clearSession(); 
+                      setAuthTransition(null);
+                    }, 700);
                   }}
                   className="flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors"
                   style={{
@@ -1368,32 +1391,32 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
 
         {/* Data table */}
         <div className="rounded-xl overflow-hidden shadow-lg border" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-card)' }}>
-          <div className="relative overflow-x-auto rounded-t-xl border border-slate-200 dark:border-neutral-800 overflow-hidden">
+          <div className="relative overflow-auto max-h-[68vh] rounded-t-xl border border-slate-200 dark:border-neutral-800 table-scrollbar">
         {isLoading && (
-            <div className={`absolute inset-0 z-20 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
+            <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
               <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
             </div>
         )}
-            <table className="w-full text-left border-collapse min-w-[1680px]">
-              <thead className="text-[11px] font-bold uppercase tracking-wider bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100">
+            <table className="w-full text-left border-separate border-spacing-0 min-w-[1680px]">
+              <thead className="text-[11px] font-bold uppercase tracking-wider">
                 <tr>
-                  <th className="px-4 py-3.5 w-12 text-center whitespace-nowrap">{t.colSel}</th>
-                  <th className="px-4 py-3.5 w-12 text-center whitespace-nowrap">{t.colNo}</th>
-                  <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.colDept}</th>
-                  <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.colIssuedNo}</th>
-                  <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.colIssuedDate}</th>
-                  <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.colAge}</th>
-                  <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.colItemNo}</th>
-                  <th className="px-4 py-3.5 text-left min-w-[260px]">{t.colItemName}</th>
-                  <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.colCategory}</th>
-                  <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.colUom}</th>
-                  <th className="px-4 py-3.5 text-right whitespace-nowrap tabular-nums">{t.colQty}</th>
-                  <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.colApplicant}</th>
-                  <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.colStoreLoc}</th>
-                  <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.colWaste}</th>
+                  <th className="sticky top-0 left-0 z-30 px-4 py-3.5 w-12 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colSel}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 w-12 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colNo}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colDept}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colIssuedNo}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colIssuedDate}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colAge}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colItemNo}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left min-w-[260px] bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colItemName}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colCategory}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colUom}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-right whitespace-nowrap tabular-nums bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colQty}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colApplicant}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colStoreLoc}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colWaste}</th>
                 </tr>
               </thead>
-              <tbody className="text-[11px] divide-y divide-slate-200 dark:divide-neutral-800">
+              <tbody className="text-[11px] [&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
                 {pagedRecords.length > 0 ? pagedRecords.map((rec, i) => {
                   const age = getAgeStatus(rec.createdAtMs);
                   const isSelected = selectedId === rec.id;
@@ -1402,7 +1425,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
                     <tr key={rec.id} onClick={() => setSelectedId(rec.id)}
                         className="cursor-pointer transition-colors"
                         style={{ backgroundColor: isSelected ? (theme === 'light' ? '#EFF6FF' : '#1E3A8A40') : undefined }}>
-                      <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle">
+                      <td className={`sticky left-0 z-10 px-4 py-3.5 text-center whitespace-nowrap align-middle ${isSelected ? (theme === 'light' ? 'bg-[#EFF6FF]' : 'bg-[#1E2846]') : (theme === 'light' ? 'bg-white' : 'bg-neutral-900')}`}>
                         <div className={`w-3.5 h-3.5 mx-auto rounded-full border flex items-center justify-center transition-all ${isSelected ? 'bg-blue-600 border-blue-600' : ''}`}
                              style={isSelected ? undefined : { borderColor: '#9CA3AF' }}>
                           {isSelected && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
@@ -1425,33 +1448,38 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
                       </td>
                       <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono font-bold">{rec.itemNo}</td>
                       <td className="px-4 py-3.5 min-w-[260px] align-middle">
-                        {/* Stacked vertically — active language is the bold primary line; others are small sub-lines. Never overlaps. */}
                         <div className="flex flex-col gap-0.5 leading-snug">
-                          {lang === 'ID' && (
-                            <>
-                              <div className="font-bold" style={{ color: 'var(--color-text-primary)' }}>{resolveItemName(item, lang, rec.itemNo)}</div>
-                              <div className="text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>[EN] {resolveItemName(item, 'EN')}</div>
-                              <div className="text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>[CN] {resolveItemName(item, 'CN')}</div>
-                            </>
-                          )}
-                          {lang === 'EN' && (
-                            <>
-                              <div className="font-bold" style={{ color: 'var(--color-text-primary)' }}>{resolveItemName(item, 'EN')}</div>
-                              <div className="text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>[ID] {resolveItemName(item, lang, rec.itemNo)}</div>
-                              <div className="text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>[CN] {resolveItemName(item, 'CN')}</div>
-                            </>
-                          )}
-                          {lang === 'CN' && (
-                            <>
-                              <div className="font-bold" style={{ color: 'var(--color-text-primary)' }}>{resolveItemName(item, 'CN')}</div>
-                              <div className="text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>[EN] {resolveItemName(item, 'EN')}</div>
-                              <div className="text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>[ID] {resolveItemName(item, lang, rec.itemNo)}</div>
-                            </>
-                          )}
+                          <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>
+                            [EN] {item?.nameEN || item?.nameID || rec.itemNo}
+                          </div>
+                          <div className="text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>
+                            [CN] {item?.nameCN || '— [CN] belum diisi —'}
+                          </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle" style={{ color: 'var(--color-text-secondary)' }}>{item?.category ?? '-'}</td>
-                      <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono" style={{ color: 'var(--color-text-secondary)' }}>{rec.uom}</td>
+                      <td className="px-4 py-3.5 text-left align-middle">
+                        {(() => {
+                          const code = item?.item_category || (typeof item?.category === 'string' && item.category.startsWith('IC') ? item.category : '');
+                          const cat = code ? ITEM_CATEGORY_LABELS[code] : null;
+                          if (cat) {
+                            return (
+                              <div className="flex flex-col leading-tight">
+                                <span className="font-medium" style={{ color: 'var(--color-text-primary)' }}>{cat.ref} - {cat.EN}</span>
+                                <span className="text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>{cat.CN}</span>
+                              </div>
+                            );
+                          }
+                          return <span style={{ color: 'var(--color-text-secondary)' }}>{item?.category ?? '—'}</span>;
+                        })()}
+                      </td>
+                      <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
+                        {(() => {
+                          const cn = item?.cn_uom || '';
+                          const en = item?.en_uom || rec.uom || item?.uom || '';
+                          if (cn && en) return `${cn} / ${en}`;
+                          return cn || en || '—';
+                        })()}
+                      </td>
                       <td className="px-4 py-3.5 text-right whitespace-nowrap tabular-nums align-middle font-mono font-bold">{rec.qty}</td>
                       <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle">{rec.applicant}</td>
                       <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono" style={{ color: 'var(--color-text-secondary)' }}>{rec.location}</td>
@@ -1498,7 +1526,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
           <div className="flex-1 overflow-y-auto px-6 py-4">
           <p className="text-[10px] mb-4" style={{ color: 'var(--color-text-secondary)' }}>{t.addDesc}</p>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div className="relative z-30 grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             <div>
               <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.labelDept}</label>
               {activeDept !== 'ADMIN ONLY' ? (
@@ -1513,7 +1541,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
                 </select>
               )}
             </div>
-            <div className="relative">
+            <div className="relative z-40">
               <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.labelItemNo}</label>
               <div className="relative">
                 <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--color-text-secondary)' }} />
@@ -1536,7 +1564,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
               </div>
 
               {showItemList && (
-                <div className="absolute top-full left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-lg border shadow-xl z-20"
+                <div className="absolute top-full left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-lg border shadow-xl z-50"
                      style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
                   {filteredItems.length === 0 && (
                     <div className="px-3 py-2 text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>{t.noItemFound}</div>
@@ -1548,13 +1576,16 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
                             style={{ borderColor: 'var(--color-border)' }}>
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-[11px] font-bold" style={{ color: 'var(--color-text-link)' }}>{code}</span>
-                        <span className="text-[10px] font-bold whitespace-nowrap" style={{ color: '#15803D' }}>
-                          {t.availableQty}: {getAvailableQty(code, mroRecords, masterItems)} {item.uom}
+                        <span className="text-[10px] font-bold whitespace-nowrap text-emerald-700 dark:text-emerald-400">
+                          {t.availableQty}: {getAvailableQty(code, mroRecords, masterItems)} {(() => { const cn = item?.cn_uom || ''; const en = item?.en_uom || item?.uom || ''; return (cn && en) ? `${cn} / ${en}` : (cn || en || ''); })()}
                         </span>
                       </div>
-                      <div className="text-[10px] leading-snug mt-0.5" style={{ color: 'var(--color-text-primary)' }}>{resolveItemName(item, 'EN', code)}</div>
-                      <div className="text-[9px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>{resolveItemName(item, 'CN', code)}</div>
-                      <div className="text-[9px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>{resolveItemName(item, 'ID', code)}</div>
+                      <div className="text-[10px] leading-snug mt-0.5" style={{ color: 'var(--color-text-primary)' }}>
+                        [EN] {item?.nameEN || item?.nameID || code}
+                      </div>
+                      <div className="text-[9px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
+                        [CN] {item?.nameCN || '— [CN] belum diisi —'}
+                      </div>
                     </button>
                   ))}
                 </div>
@@ -1566,44 +1597,65 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
           {currentMasterItem && (
             <div className={`rounded-lg p-3 mb-4 grid grid-cols-3 gap-4 text-[10px] border ${isDarkMode ? 'bg-neutral-900 border-neutral-700' : 'bg-white border-slate-200'}`}>
               <div>
-                <div className="font-bold uppercase text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>{t.itemCategory}</div>
-                <div className="font-mono text-sm" style={{ color: '#166534' }}>{currentMasterItem.category}</div>
+                <div className="font-bold uppercase text-[9px] text-slate-600 dark:text-neutral-400">{t.itemCategory}</div>
+                <div className="flex flex-col leading-tight mt-0.5">
+                  {(() => {
+                    const code = currentMasterItem.item_category || (typeof currentMasterItem.category === 'string' && currentMasterItem.category.startsWith('IC') ? currentMasterItem.category : '');
+                    const cat = code ? ITEM_CATEGORY_LABELS[code] : null;
+                    if (cat) {
+                      return (
+                        <>
+                          <span className="font-mono text-sm font-medium text-emerald-700 dark:text-emerald-400">{cat.ref} - {cat.EN}</span>
+                          <span className="text-[10px] text-slate-600 dark:text-neutral-400">{cat.CN}</span>
+                        </>
+                      );
+                    }
+                    return <span className="font-mono text-sm text-emerald-700 dark:text-emerald-400">{currentMasterItem.category || '-'}</span>;
+                  })()}
+                </div>
               </div>
               <div>
-                <div className="font-bold uppercase text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>{t.uom}</div>
-                <div className="font-mono text-sm" style={{ color: '#166534' }}>{currentMasterItem.uom}</div>
+                <div className="font-bold uppercase text-[9px] text-slate-600 dark:text-neutral-400">{t.uom}</div>
+                <div className="font-mono text-sm font-medium mt-0.5 text-emerald-700 dark:text-emerald-400">
+                  {(() => {
+                    const cn = currentMasterItem.cn_uom || '';
+                    const en = currentMasterItem.en_uom || currentMasterItem.uom || '';
+                    if (cn && en) return `${cn} / ${en}`;
+                    return cn || en || '-';
+                  })()}
+                </div>
               </div>
               <div>
-                <div className="font-bold uppercase text-[9px]" style={{ color: 'var(--color-text-secondary)' }}>{t.availableQty}</div>
-                <div className="font-mono text-sm font-bold" style={{ color: '#15803D' }}>{addAvailableQty}</div>
+                <div className="font-bold uppercase text-[9px] text-slate-600 dark:text-neutral-400">{t.availableQty}</div>
+                <div className="font-mono text-sm font-bold mt-0.5 text-emerald-700 dark:text-emerald-400">{addAvailableQty}</div>
               </div>
             </div>
           )}
 
           <div className="mb-4">
             <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.issuedListItems}</label>
-            <div className="relative overflow-x-auto rounded-t-xl border border-slate-200 dark:border-neutral-800 overflow-hidden">
+            <div className="relative overflow-auto max-h-[68vh] rounded-t-xl border border-slate-200 dark:border-neutral-800 table-scrollbar">
         {isLoading && (
-            <div className={`absolute inset-0 z-20 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
+            <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
               <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
             </div>
         )}
-              <table className="w-full text-xs border-collapse min-w-[1100px]">
-                <thead className="text-[11px] font-bold uppercase tracking-wider bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100">
+              <table className="w-full text-xs border-separate border-spacing-0 min-w-[1100px]">
+                <thead className="text-[11px] font-bold uppercase tracking-wider">
                   <tr>
-                    <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.tblNo}</th>
-                    <th className="px-4 py-3.5 text-left min-w-[180px] whitespace-nowrap">{t.tblApplicant}</th>
-                    <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.tblIssuedNo}</th>
-                    <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.tblDate}</th>
-                    <th className="px-4 py-3.5 text-right whitespace-nowrap tabular-nums">{t.tblQty}</th>
-                    <th className="px-4 py-3.5 text-left whitespace-nowrap min-w-[130px]">{t.tblStoreLoc}</th>
-                    <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.tblAction}</th>
+                    <th className="sticky top-0 left-0 z-30 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.tblNo}</th>
+                    <th className="sticky top-0 z-20 px-4 py-3.5 text-left min-w-[180px] whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.tblApplicant}</th>
+                    <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.tblIssuedNo}</th>
+                    <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.tblDate}</th>
+                    <th className="sticky top-0 z-20 px-4 py-3.5 text-right whitespace-nowrap tabular-nums bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.tblQty}</th>
+                    <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap min-w-[130px] bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.tblStoreLoc}</th>
+                    <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.tblAction}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
+                <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
                   {issuedRows.map((row, idx) => (
                     <tr key={row.id}>
-                      <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500">{idx + 1}</td>
+                    <td className={`sticky left-0 z-10 px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500 ${isDarkMode ? 'bg-neutral-900' : 'bg-white'}`}>{idx + 1}</td>
                       <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle min-w-[180px]">
                         <select className="w-full rounded-lg px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                                 style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-primary)', backgroundColor: 'var(--color-bg-page)' }}
@@ -1881,6 +1933,11 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
           <div className={`px-8 py-6 rounded-2xl shadow-2xl border ${isDarkMode ? 'bg-neutral-900 border-neutral-800' : 'bg-white border-slate-200'}`}>
             <SquareLoader label={lang === 'ID' ? 'Memproses...' : lang === 'CN' ? '处理中...' : 'Processing...'} />
           </div>
+        </div>
+      )}
+      {authTransition && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 backdrop-blur-[1px]">
+          <SquareLoader label={authTransition === 'login' ? t.authLoadingLogin : t.authLoadingLogout} />
         </div>
       )}
     </div>

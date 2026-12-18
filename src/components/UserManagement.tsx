@@ -229,24 +229,24 @@ export const UserManagement: React.FC<UserManagementProps> = ({ lang, theme, cur
           </div>
         </div>
 
-        <div className="relative overflow-x-auto rounded-t-xl border border-slate-200 dark:border-neutral-800 overflow-hidden">
+        <div className="relative overflow-auto max-h-[68vh] rounded-t-xl border border-slate-200 dark:border-neutral-800 table-scrollbar">
           {isLoading && (
-            <div className={`absolute inset-0 z-20 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
+            <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
               <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
             </div>
           )}
-          <table className="w-full text-xs border-collapse min-w-[900px]">
-            <thead className="text-[11px] font-bold uppercase tracking-wider bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100">
+          <table className="w-full text-xs border-separate border-spacing-0 min-w-[900px]">
+            <thead className="text-[11px] font-bold uppercase tracking-wider">
               <tr>
-                <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.select}</th>
-                <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.no}</th>
-                <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.name}</th>
-                <th className="px-4 py-3.5 text-left whitespace-nowrap">{t.email}</th>
-                <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.dept}</th>
-                <th className="px-4 py-3.5 text-center whitespace-nowrap">{t.status}</th>
+                <th className="sticky top-0 left-0 z-30 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.select}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.no}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.name}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.email}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.dept}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.status}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
+            <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
               {filteredUsers.length === 0 && (
                 <tr><td colSpan={6} className="px-4 py-6 text-center" style={{ color: 'var(--color-text-secondary)' }}>—</td></tr>
               )}
@@ -259,7 +259,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ lang, theme, cur
                       <input type="radio" checked={selectedId === user.id} onChange={() => setSelectedId(user.id)}
                              className="w-3.5 h-3.5 cursor-pointer accent-blue-600" />
                     </td>
-                    <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500">{startRow + idx}</td>
+                    <td className={`sticky left-0 z-10 px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500 ${isDarkMode ? 'bg-neutral-900' : 'bg-white'}`}>{startRow + idx}</td>
                     <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-semibold">{nameOf(user)}</td>
                     <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono">{user.email}</td>
                     <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle">{user.dept}</td>
