@@ -1,5 +1,5 @@
 import { USE_MOCK } from './services/env';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   ArrowLeft,
   Plus,
@@ -527,6 +527,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
   const [itemQuery, setItemQuery] = useState('');
   const [selectedItem, setSelectedItem] = useState<string | null>("MXA05809");
   const [showItemList, setShowItemList] = useState(false);
+  const itemSearchRef = useRef<HTMLDivElement>(null);
   const [issuedRows, setIssuedRows] = useState([{
     id: 1,
     applicant: getApplicants(initialSession?.currentDept || 'PMC')[0] || 'MRO Staff',
@@ -693,6 +694,24 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
   }, [itemQuery, allowedMaster]);
 
   const currentMasterItem = selectedItem ? masterItems[selectedItem] : null;
+
+  // Close ITEM NO. search dropdown on outside mousedown (or Escape).
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (itemSearchRef.current && !itemSearchRef.current.contains(event.target as Node)) {
+        setShowItemList(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowItemList(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
 
   const handleApplyFilter = () => {
     setAppliedFilters({ ...draftFilters });
@@ -1319,7 +1338,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
 
         {/* Toolbar actions — Add new / Edit / Delete only (no Export) */}
         <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => setIsAddModalOpen(true)}
+          <button onClick={() => { setShowItemList(false); setIsAddModalOpen(true); }}
                   className="flex items-center gap-2 px-4 py-2 text-white font-bold text-xs rounded-lg transition-all active:scale-95"
                   style={{ backgroundColor: '#0284C7' }}>
             <Plus size={16} /> {t.btnAdd}
@@ -1541,7 +1560,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
                 </select>
               )}
             </div>
-            <div className="relative z-40">
+            <div className="relative z-40" ref={itemSearchRef}>
               <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.labelItemNo}</label>
               <div className="relative">
                 <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--color-text-secondary)' }} />
