@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
-  Search, Edit, AlertTriangle, X, ChevronLeft, ChevronRight, Download, RefreshCw,
+  Search, Edit, AlertTriangle, X, Download, RefreshCw, SearchX,
 } from 'lucide-react';
+import { PaginationToolbar } from './PaginationToolbar';
+import { CustomSelect } from './CustomSelect';
 import { mroApi } from '../services/mroApi';
 import { SquareLoader } from './SquareLoader';
 import MASTER_SEED from '../data/masterItemsDummy.json';
@@ -165,7 +167,7 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
     ID: {
       title: 'Manajemen Master Data Item (PMC)', search: 'Cari Item no. / Deskripsi EN / CN...',
       catLabel: 'Kategori Item', allOption: 'Semua / All', incompleteToggle: 'Data belum lengkap',
-      editBtn: 'Ubah', exportBtn: 'Export', showing: 'Menampilkan', of: 'dari', rows: 'Baris',
+      editBtn: 'Ubah', exportBtn: 'Export', showing: 'Menampilkan', of: 'dari', rows: 'Baris', data: 'Data',
       page: 'Hal.', show: 'Tampilkan', thParentNo: 'PARENT ITEM NO.', thItemNo: 'ITEM NO.', thEnDesc: 'ITEM DESCRIPTION', thCnDesc: 'CN DESCRIPTION',
       thUom: 'UNIT (CN/EN)', thCat: 'ITEM CATEGORY', thHsNo: 'HS NO.', thErpCat: 'ERP CATEGORY', thStatus: 'STATUS', thPick: 'PILIH', incompleteBadge: 'Belum Lengkap',
       editTitle: 'Update Master Data Item', itemNo: 'Item no.', enDesc: 'EN Description',
@@ -186,7 +188,7 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
     EN: {
       title: 'Item Master Management (PMC)', search: 'Search Item no. / EN / CN description...',
       catLabel: 'Item Category', allOption: 'All', incompleteToggle: 'Data not complete',
-      editBtn: 'Edit', exportBtn: 'Export', showing: 'Showing', of: 'of', rows: 'Rows',
+      editBtn: 'Edit', exportBtn: 'Export', showing: 'Showing', of: 'of', rows: 'Rows', data: 'Records',
       page: 'Page', show: 'Show', thParentNo: 'PARENT ITEM NO.', thItemNo: 'ITEM NO.', thEnDesc: 'ITEM DESCRIPTION', thCnDesc: 'CN DESCRIPTION',
       thUom: 'Unit (CN/EN)', thCat: 'ITEM CATEGORY', thHsNo: 'HS No.', thErpCat: 'ERP Category', thStatus: 'STATUS', thPick: 'SELECT', incompleteBadge: 'Incomplete',
       editTitle: 'Update Item Master Data', itemNo: 'Item no.', enDesc: 'EN Description',
@@ -207,7 +209,8 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
     CN: {
       title: '物料主数据管理 (PMC)', search: '搜索物料编号 / 中英文描述...',
       catLabel: '物料类别', allOption: '全部', incompleteToggle: '数据不完整',
-      editBtn: '编辑', exportBtn: '导出', showing: '显示', of: '共', rows: '行',
+      editBtn: '编辑', exportBtn: '导出', showing: '显示', of: '共', rows: '行', data: '记录数',
+      page: '页', show: '显示',
       thParentNo: '上级物料编号', thItemNo: '物料编号', thEnDesc: '物料描述',
       thUom: '单位 (CN/EN)', thCat: '物料类别', thHsNo: 'HS 编码', thErpCat: 'ERP 类别', thStatus: '状态', thPick: '选择', incompleteBadge: '未完整',
       editTitle: '更新物料主数据', itemNo: '物料编号', enDesc: '英文描述',
@@ -228,12 +231,10 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
   }[lang];
 
   const isDark = theme === 'dark';
-  const fieldCls = 'w-full rounded-xl px-3 py-2 text-sm border outline-none focus:ring-2 focus:ring-blue-500 transition-all';
-  const fieldStyle: React.CSSProperties = {
-    backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)',
-  };
+  const fieldCls = 'glass-input w-full rounded-xl px-3 py-2 text-sm border outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 transition-colors';
+  const fieldStyle: React.CSSProperties = {};
   const readOnlyStyle: React.CSSProperties = {
-    backgroundColor: isDark ? '#262626' : '#f1f5f9', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)',
+    backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(241,245,249,0.7)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)',
   };
 
   const catLabelText = (code: string, lg: 'ID' | 'EN' | 'CN', withRef: boolean) => {
@@ -312,12 +313,11 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
 
       {/* ===== FILTER ===== */}
       <div
-        className="rounded-2xl border p-4 flex flex-col lg:flex-row items-stretch lg:items-center gap-3 shadow-sm"
-        style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}
+        className="glass-surface rounded-2xl border p-4 flex flex-col lg:flex-row items-stretch lg:items-center gap-3 relative z-30"
+        style={{ borderColor: 'var(--color-border)' }}
       >
         <label
-          className="flex items-center gap-2 cursor-pointer select-none text-sm px-3 py-2.5 rounded-xl border shrink-0"
-          style={{ borderColor: 'var(--color-border)', backgroundColor: isDark ? 'rgba(38,38,38,0.6)' : '#f8fafc' }}
+          className="flex items-center gap-2 cursor-pointer select-none text-sm px-3 py-2.5 rounded-xl border shrink-0 glass-pill border-slate-300/50 dark:border-white/15"
         >
           <input
             type="checkbox"
@@ -335,58 +335,45 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
             value={query}
             onChange={e => { setQuery(e.target.value); resetPage(); triggerLoading(); }}
             placeholder={t.search}
-            className="w-full rounded-xl pl-9 pr-3 py-2.5 text-sm border outline-none focus:ring-2 focus:ring-blue-500"
-            style={fieldStyle}
+            className="glass-input w-full rounded-xl pl-9 pr-3 py-2.5 text-sm border outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
 
-        <select
+        <CustomSelect
           value={itemCatFilter}
-          onChange={e => { setItemCatFilter(e.target.value); resetPage(); triggerLoading(); }}
-          className="rounded-xl px-3 py-2.5 text-sm border outline-none min-w-[240px] focus:ring-2 focus:ring-blue-500"
-          style={fieldStyle}
-        >
-          <option value="ALL">{t.catLabel}: {t.allOption}</option>
-          {catOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+          onChange={val => { setItemCatFilter(val); resetPage(); triggerLoading(); }}
+          options={[
+            { value: 'ALL', label: `${t.catLabel}: ${t.allOption}` },
+            ...catOptions.map(o => ({ value: o.value, label: o.label }))]}
+          placeholder={t.allOption}
+          className="min-w-[240px]"
+          triggerClassName="!px-3 !py-2.5 !text-sm !rounded-xl"
+        />
       </div>
 
-      {/* ===== PAGINATION (atas tabel) ===== */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-        <div className="font-mono text-[11px]">
-          {t.showing}{' '}
-          <span className="font-bold" style={{ color: isDark ? '#93c5fd' : '#2563eb' }}>{startRow} - {endRow}</span>
-          {' '}{t.of} {filteredItems.length}
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold">
-            <span>{lang === 'ID' ? 'Tampilkan' : lang === 'CN' ? '显示' : 'Show'}</span>
-            <select
-              value={pageSize}
-              onChange={e => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
-              className="rounded px-1.5 py-0.5 border text-xs outline-none focus:ring-1 focus:ring-blue-500"
-              style={fieldStyle}
-            >
-              {([25, 50, 100, 500, 1000, 2000, 5000].map(s => <option key={s} value={s}>{s}</option>))}
-            </select>
-            <span>{t.rows}</span>
-          </div>
-          <div className="flex items-center border rounded overflow-hidden" style={{ borderColor: 'var(--color-border)' }}>
-            <button type="button" onClick={() => setCurrentPage(Math.max(1, safePage - 1))} disabled={safePage === 1} className="px-2 py-1.5 disabled:opacity-30 border-r" style={{ borderColor: 'var(--color-border)' }}>
-              <ChevronLeft size={14} />
-            </button>
-            <div className="px-3 py-1.5 text-[11px] font-bold" style={{ color: 'var(--color-text-primary)' }}>{safePage} {t.page} {totalPages}</div>
-            <button type="button" onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))} disabled={safePage >= totalPages} className="px-2 py-1.5 disabled:opacity-30 border-l" style={{ borderColor: 'var(--color-border)' }}>
-              <ChevronRight size={14} />
-            </button>
-          </div>
-        </div>
-      </div>
+      {/* ===== PAGINATION + TABLE dalam 1 container glass ===== */}
+            <div className="glass-surface rounded-2xl overflow-hidden relative z-10">
+        <PaginationToolbar
+          startRow={startRow}
+          endRow={endRow}
+          total={filteredItems.length}
+          currentPage={safePage}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          pageSizeOptions={[25, 50, 100, 500, 1000, 2000, 5000]}
+          onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }}
+          onPrev={() => setCurrentPage(Math.max(1, safePage - 1))}
+          onNext={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
+          recordsLabel={t.data}
+          ofLabel={t.of}
+          pageLabel={t.page}
+          showLabel={t.show}
+          rowsLabel={t.rows}
+        />
 
-      {/* ===== TABLE ===== */}
-      <div className="relative overflow-auto max-h-[68vh] rounded-xl border shadow-sm table-scrollbar" style={{ borderColor: isDark ? '#262626' : '#e2e8f0', backgroundColor: 'var(--color-bg-card)' }}>
+      <div className="relative overflow-auto max-h-[68vh] table-scrollbar">
         {isLoading && (
-          <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDark ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
+          <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDark ? 'bg-slate-900/60' : 'bg-white/75'}`}>
             <SquareLoader label={t.loading} />
           </div>
         )}
@@ -394,14 +381,14 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
         <table className="w-full text-left border-separate border-spacing-0 min-w-[1000px] text-[11px]">
           <thead className="text-[11px] font-bold uppercase tracking-wider">
             <tr>
-              <th className="sticky top-0 left-0 z-30 px-3 py-3.5 text-center whitespace-nowrap w-14 bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.thPick}</th>
-              <th className="sticky top-0 z-20 px-3 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.thItemNo}</th>
-              <th className="sticky top-0 z-20 px-3 py-3.5 text-left min-w-[300px] bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.thEnDesc}</th>
-              <th className="sticky top-0 z-20 px-3 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.thUom}</th>
-              <th className="sticky top-0 z-20 px-3 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.thCat}</th>
-              <th className="sticky top-0 z-20 px-3 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.thHsNo}</th>
-              <th className="sticky top-0 z-20 px-3 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.thErpCat}</th>
-              <th className="sticky top-0 z-20 px-3 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.thStatus}</th>
+              <th className="sticky top-0 left-0 z-30 px-3 py-3.5 text-center whitespace-nowrap w-14 glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.thPick}</th>
+              <th className="sticky top-0 z-20 px-3 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.thItemNo}</th>
+              <th className="sticky top-0 z-20 px-3 py-3.5 text-left min-w-[300px] glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.thEnDesc}</th>
+              <th className="sticky top-0 z-20 px-3 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.thUom}</th>
+              <th className="sticky top-0 z-20 px-3 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.thCat}</th>
+              <th className="sticky top-0 z-20 px-3 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.thHsNo}</th>
+              <th className="sticky top-0 z-20 px-3 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.thErpCat}</th>
+              <th className="sticky top-0 z-20 px-3 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.thStatus}</th>
             </tr>
           </thead>
           <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
@@ -420,11 +407,11 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
                   className={`cursor-pointer transition-colors ${
                     isSelected
                       ? (isDark ? 'bg-blue-900/30' : 'bg-blue-50')
-                      : (isDark ? 'hover:bg-neutral-800/50' : 'hover:bg-slate-50')
+                      : 'hover:bg-white/45 dark:hover:bg-white/[0.07]'
                   }`}
                   style={{ cursor: canUpdate ? 'pointer' : 'default' }}
                 >
-                  <td className={`sticky left-0 z-10 px-3 py-3.5 text-center align-middle ${isSelected ? (isDark ? 'bg-blue-900/30' : 'bg-blue-50') : (isDark ? 'bg-neutral-900' : 'bg-white')}`} onClick={e => e.stopPropagation()}>
+                  <td className={`sticky left-0 z-10 px-3 py-3.5 text-center align-middle ${isSelected ? (isDark ? 'bg-blue-900/30' : 'bg-blue-50') : 'bg-transparent'}`} onClick={e => e.stopPropagation()}>
                     <input
                       type="radio"
                       name="mm-pick"
@@ -484,10 +471,27 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
                 </tr>
               );
             }) : (
-              <tr><td colSpan={8} className="px-4 py-6 text-center opacity-50">{t.emptyRow}</td></tr>
+              <tr>
+                <td colSpan={8} className="px-4 py-12">
+                  <div className="flex flex-col items-center justify-center gap-2 text-center">
+                    <div className="w-12 h-12 rounded-full bg-slate-100/70 dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/15 flex items-center justify-center text-slate-400 dark:text-neutral-500">
+                      <SearchX size={22} />
+                    </div>
+                    <span className="text-sm font-medium text-slate-700 dark:text-neutral-200">{t.emptyRow}</span>
+                    <span className="text-xs text-slate-500 dark:text-neutral-400">
+                      {lang === 'ID' ? 'Coba ubah kata kunci atau filter pencarian' : lang === 'CN' ? '请尝试更改关键字或搜索筛选条件' : 'Try changing keywords or search filters'}
+                    </span>
+                    <button onClick={() => { setQuery(''); setItemCatFilter('ALL'); setOnlyIncomplete(false); resetPage(); }}
+                            className="glass-btn-secondary mt-2 inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-semibold border border-slate-300 dark:border-neutral-700 transition-colors">
+                      {lang === 'ID' ? 'Reset Filter' : lang === 'CN' ? '重置筛选' : 'Reset Filter'}
+                    </button>
+                  </div>
+                </td>
+              </tr>
             )}
           </tbody>
         </table>
+      </div>
       </div>
 
       {!canUpdate && (
@@ -496,18 +500,18 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
 
       {/* ===== MODAL UPDATE ONLY ===== */}
       {isEditOpen && editForm && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 overflow-y-auto bg-black/60" data-theme={theme}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 overflow-y-auto glass-modal-backdrop animate-in fade-in duration-200" data-theme={theme}>
           <div
-            className="w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden rounded-2xl shadow-2xl border"
-            style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
+            className="w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border text-slate-900 dark:text-neutral-100 animate-in zoom-in-95 duration-200 glass-modal"
+            style={{ color: 'var(--color-text-primary)' }}
           >
             <div className="shrink-0 flex items-center justify-between gap-2 px-6 py-4 border-b" style={{ borderColor: 'var(--color-border)' }}>
               <h3 className="text-base font-bold flex items-center gap-2" style={{ color: '#0284C7' }}>
                 <Edit size={18} /> {t.editTitle}
               </h3>
-              <button type="button" onClick={() => { setIsEditOpen(false); setEditForm(null); setSelectedRowId(null); }} className="p-1 rounded-lg hover:opacity-70" style={{ color: 'var(--color-text-secondary)' }}>
-                <X size={20} />
-              </button>
+              <button type="button" onClick={() => { setIsEditOpen(false); setEditForm(null); setSelectedRowId(null); }} className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer">
+                              <X size={20} />
+                            </button>
             </div>
 
             <form onSubmit={handleSaveEdit} className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
@@ -630,10 +634,16 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
                   {/* ERP Category */}
                   <div>
                     <label className="block text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--color-text-secondary)' }}>{t.erpCat}</label>
-                    <select value={editForm.erp_category} onChange={e => onErpChange(e.target.value)} className={fieldCls} style={fieldStyle}>
-                      <option value="">-- {lang === 'ID' ? 'Pilih' : lang === 'CN' ? '选择' : 'Select'} ERP Category --</option>
-                      {ERP_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                    </select>
+                    <CustomSelect
+                      value={editForm.erp_category}
+                      onChange={val => onErpChange(val)}
+                      options={[
+                        { value: '', label: `-- ${lang === 'ID' ? 'Pilih' : lang === 'CN' ? '选择' : 'Select'} ERP Category --` },
+                        ...ERP_CATEGORIES.map(c => ({ value: c, label: c }))]}
+                      placeholder="Select ERP Category"
+                      triggerStyle={fieldStyle}
+                      triggerClassName={fieldCls}
+                    />
                   </div>
 
                   {/* Item Category — auto, read-only */}

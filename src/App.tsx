@@ -19,16 +19,19 @@ import {
   LogOut,
   LogIn
 } from 'lucide-react';
+import { SearchX } from 'lucide-react';
 
 import ThemeDayNightSwitch from './components/ThemeDayNightSwitch';
 import './components/ThemeDayNightSwitch.css';
 import { CustomDatePicker } from './components/CustomDatePicker';
+import { CustomSelect } from './components/CustomSelect';
 import { SquareLoader } from './components/SquareLoader';
 import { ConfirmModal } from './components/ConfirmModal';
 import './components/SquareLoader.css';
 import { AuthModal } from './modals/AuthModal';
 import { PublicCatalog } from './modals/PublicCatalog';
 import { WasteScrapManagement } from './components/WasteScrapManagement';
+import { PaginationToolbar } from './components/PaginationToolbar';
 import { ItemMasterManagement } from './components/ItemMasterManagement';
 import { UserManagement } from './components/UserManagement';
 import { ITEM_CATEGORY_LABELS } from './data/itemCategoryReference';
@@ -99,8 +102,21 @@ const clearSession = () => {
   try { sessionStorage.removeItem(SESSION_KEY); } catch { /* ignore */ }
 };
 
-const getCategoryOptions = (items: Record<string, any>): string[] =>
-  Array.from(new Set(Object.values(items).map((item: any) => item.category).filter(Boolean) as string[])).sort();
+const getCategoryOptions = (items: Record<string, any>): { value: string; label: string }[] => {
+    const seen = new Set<string>();
+    const options: { value: string; label: string }[] = [];
+    if (!items) return options;
+    Object.values(items).forEach((item: any) => {
+      const code = typeof item?.category === 'string' ? item.category.trim() : '';
+      // Jangan masukkan kategori kosong / placeholder "— [Category] belum diisi —"
+      if (!code || code.includes('belum diisi') || seen.has(code)) return;
+      seen.add(code);
+      const def = ITEM_CATEGORY_LABELS[code];
+      // value tetap kode asli agar logika filtering tidak berubah
+      options.push({ value: code, label: def ? `${def.ref} - ${def.EN} (${def.CN})` : code });
+    });
+    return options.sort((a, b) => a.value.localeCompare(b.value));
+  };
 
 interface FilterState {
   from: string;
@@ -190,10 +206,12 @@ const I18N = {
     tabItemMaster: "Item Master Management",
     tabUserManagement: "User Management",
     noData: "Data tidak ditemukan untuk departemen",
+    noDataSuggestion: "Coba ubah kata kunci atau filter pencarian",
     // Pagination
     records: "Data",
     page: "Halaman",
-    of: "dari",
+        of: "dari",
+        data: "Data",
     show: "Tampilkan",
     rows: "baris",
     // Modal Add
@@ -309,9 +327,11 @@ const I18N = {
     tabItemMaster: "Item Master Management",
     tabUserManagement: "User Management",
     noData: "No data found for department",
+    noDataSuggestion: "Try changing keywords or search filters",
     records: "Records",
     page: "Page",
-    of: "of",
+        of: "of",
+        data: "Records",
     show: "Show",
     rows: "rows",
     addTitle: "Add New MRO Data",
@@ -423,9 +443,11 @@ const I18N = {
     hourAgo: "小时前",
     dayAgo: "天",
     noData: "未找到该部门的记录",
+    noDataSuggestion: "请尝试更改关键字或搜索筛选条件",
     records: "记录数",
     page: "第",
-    of: "/",
+        of: "共",
+        data: "记录数",
     show: "显示",
     rows: "行",
     addTitle: "新增 MRO 数据",
@@ -510,9 +532,16 @@ export default function App() {
   const [draftFilters, setDraftFilters] = useState<FilterState>(EMPTY_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState<FilterState>(EMPTY_FILTERS);
   const [isLoading, setIsLoading] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-const [showDeleteModal, setShowDeleteModal] = useState(false);
-const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
+    const [isScrolled, setIsScrolled] = useState<boolean>(false); // NEW: scroll state for sticky header
+
+  useEffect(() => {
+    const handleScroll = () => setIsScrolled(window.scrollY > 16);
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   const triggerLoading = () => {
     setIsLoading(true);
@@ -1041,20 +1070,18 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen p-6 font-sans relative overflow-x-hidden"
-           style={{ backgroundColor: 'var(--color-bg-page)', color: 'var(--color-text-primary)' }}>
+      <div className="min-h-screen p-6 pt-24 font-sans relative overflow-x-clip">
+
         <div className="max-w-[1440px] mx-auto space-y-4 relative z-10">
-          <header className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-lg border"
-                  style={{
-                    backgroundColor: 'var(--color-bg-card)',
-                    borderColor: 'var(--color-border)',
-                    color: 'var(--color-text-primary)'
-                  }}>
+          <header className={`fixed top-2 left-4 right-4 max-w-[1440px] mx-auto rounded-2xl flex flex-wrap items-center justify-between gap-4 transition-all duration-300 ease-out z-40 ${isScrolled ? 'px-4 py-2.5 scale-[0.985] glass-header-scrolled' : 'px-5 py-4 glass-header'}`}
+                style={{
+                  color: 'var(--color-text-primary)'
+                }}>
             <div className="flex items-center gap-4">
-              <button className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+              <button className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors glass-pill"
                       style={{
-                        backgroundColor: theme === 'light' ? 'var(--color-bg-page)' : 'var(--color-bg-card)',
-                        color: 'var(--color-text-primary)',
+                        backgroundColor: isDarkMode ? undefined : 'var(--color-bg-page)',
+                        color: isDarkMode ? undefined : 'var(--color-text-primary)',
                         border: '1px solid var(--color-border)'
                       }}>
                 <ArrowLeft size={14} /> {t.backBtn}
@@ -1065,14 +1092,12 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <div className="flex rounded-lg overflow-hidden h-8 border"
-                   style={{ borderColor: 'var(--color-border)', backgroundColor: theme === 'light' ? 'var(--color-bg-page)' : 'var(--color-bg-card)' }}>
+              <div className="lang-toggle h-9">
                 {(['ID', 'EN', 'CN'] as const).map(l => (
                   <button
                     key={l}
                     onClick={() => setLang(l)}
-                    className={`px-3 text-[10px] font-bold transition-all ${lang === l ? 'bg-blue-600 text-white' : ''}`}
-                    style={lang === l ? undefined : { color: 'var(--color-text-secondary)' }}
+                    className={lang === l ? 'active' : 'inactive'}
                   >
                     {l}
                   </button>
@@ -1083,8 +1108,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
 
               <button
                 onClick={() => setLoginModalOpen(true)}
-                className="flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold text-white transition-colors"
-                style={{ backgroundColor: '#0284C7' }}>
+                className="flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold text-white transition-colors bg-sky-500/85 border border-sky-400/50 backdrop-blur-md shadow-sm hover:bg-sky-600/90 dark:bg-sky-500/55 dark:border-sky-300/45 dark:hover:bg-sky-500/70">
                 <LogIn size={14} /> {viewT.loginBtn}
               </button>
             </div>
@@ -1106,7 +1130,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
                        }} t={authT} theme={theme} />
 
           {authTransition && (
-            <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 backdrop-blur-[1px]">
+            <div className="fixed inset-0 z-[80] flex items-center justify-center glass-modal-backdrop">
               <SquareLoader label={authTransition === 'login' ? t.authLoadingLogin : t.authLoadingLogout} />
             </div>
           )}
@@ -1116,21 +1140,19 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
   }
 
   return (
-    <div className="min-h-screen p-6 font-sans relative overflow-x-hidden"
-         style={{ backgroundColor: 'var(--color-bg-page)', color: 'var(--color-text-primary)' }}>
+    <div className="min-h-screen p-6 pt-24 font-sans relative overflow-x-clip">
+
       <div className="max-w-[1440px] mx-auto space-y-4 relative z-10">
         {/* Sub-header */}
-        <header className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-lg border"
+        <header className={`fixed top-2 left-4 right-4 max-w-[1440px] mx-auto rounded-2xl flex flex-wrap items-center justify-between gap-4 transition-all duration-300 ease-out z-40 ${isScrolled ? 'px-4 py-2.5 scale-[0.985] glass-header-scrolled' : 'px-5 py-4 glass-header'}`}
                 style={{
-                  backgroundColor: 'var(--color-bg-card)',
-                  borderColor: 'var(--color-border)',
                   color: 'var(--color-text-primary)'
                 }}>
           <div className="flex items-center gap-4">
-            <button className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+            <button className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors glass-pill"
                     style={{
-                      backgroundColor: theme === 'light' ? 'var(--color-bg-page)' : 'var(--color-bg-card)',
-                      color: 'var(--color-text-primary)',
+                      backgroundColor: isDarkMode ? undefined : 'var(--color-bg-page)',
+                      color: isDarkMode ? undefined : 'var(--color-text-primary)',
                       border: `1px solid var(--color-border)`
                     }}>
               <ArrowLeft size={14} /> {t.backBtn}
@@ -1150,97 +1172,90 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
             {isAuthenticated ? (
               <>
                 {USE_MOCK ? (
-                  <div className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs border"
+                  <div className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs border glass-pill"
                        style={{
-                         backgroundColor: theme === 'light' ? 'var(--color-bg-page)' : 'var(--color-bg-card)',
-                         borderColor: 'var(--color-border)',
-                         color: 'var(--color-text-primary)'
+                         backgroundColor: isDarkMode ? undefined : 'var(--color-bg-page)',
+                         borderColor: isDarkMode ? undefined : 'var(--color-border)',
+                         color: isDarkMode ? undefined : 'var(--color-text-primary)'
                        }}>
                     <User size={14} style={{ color: 'var(--color-text-secondary)' }} />
                     <span className="font-medium" style={{ color: 'var(--color-text-primary)' }}>{t.loginDept}</span>
-                    <select
+                    <CustomSelect
                       value={activeDept}
-                      onChange={(e) => { setActiveDept(e.target.value as Department); setSelectedId(null); setCurrentPage(1); }}
-                      className="bg-transparent font-bold font-mono focus:outline-none cursor-pointer"
-                      style={{ color: 'var(--color-primary)' }}
-                    >
-                      {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
-                    </select>
+                      onChange={(val) => { setActiveDept(val as Department); setSelectedId(null); setCurrentPage(1); }}
+                      options={DEPARTMENTS.map(d => ({ value: d, label: d }))}
+                      className="!w-auto flex-1 min-w-0"
+                      triggerClassName="!bg-transparent !border-0 !px-0 !py-0 !text-xs font-bold font-mono !w-auto !min-w-0"
+                      triggerStyle={{ color: 'var(--color-primary)' }}
+                    />
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs border"
+                  <div className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs border glass-pill"
                        style={{
-                         backgroundColor: theme === 'light' ? 'var(--color-bg-page)' : 'var(--color-bg-card)',
-                         borderColor: 'var(--color-border)',
-                         color: 'var(--color-text-primary)'
+                         backgroundColor: isDarkMode ? undefined : 'var(--color-bg-page)',
+                         borderColor: isDarkMode ? undefined : 'var(--color-border)',
+                         color: isDarkMode ? undefined : 'var(--color-text-primary)'
                        }}>
                     <User size={14} style={{ color: 'var(--color-text-secondary)' }} />
                     <span className="font-medium" style={{ color: 'var(--color-text-secondary)' }}>{t.deptReadOnly}</span>
                     <span className="font-bold font-mono" style={{ color: 'var(--color-text-primary)' }}>{activeDept}</span>
                   </div>
                 )}
+                <div className="lang-toggle h-9">
+                  {(['ID', 'EN', 'CN'] as const).map(l => (
+                    <button
+                      key={l}
+                      onClick={() => setLang(l)}
+                      className={lang === l ? 'active' : 'inactive'}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Light/Dark toggle */}
+                <ThemeDayNightSwitch isDarkMode={isDarkMode} onToggle={toggleTheme} />
+
+                {/* Logout button - always at far right */}
                 <button
                   onClick={() => {
                     setAuthTransition('logout');
                     setTimeout(() => {
-                      setIsAuthenticated(false); 
-                      setSelectedId(null); 
-                      setLoginModalOpen(false); 
-                      clearSession(); 
+                      setIsAuthenticated(false);
+                      setSelectedId(null);
+                      setLoginModalOpen(false);
+                      clearSession();
                       setAuthTransition(null);
                     }, 700);
                   }}
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors"
-                  style={{
-                    backgroundColor: theme === 'light' ? '#FEF2F2' : '#3F1F1F',
-                    color: theme === 'light' ? '#B91C1C' : '#FCA5A5',
-                    borderColor: theme === 'light' ? '#FCA5A5' : '#7F1D1D'
-                  }}>
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors backdrop-blur-md shadow-sm ${theme === 'light' ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 border-rose-400/50' : 'bg-rose-500/25 hover:bg-rose-500/35 text-rose-200 border-rose-400/35'}`}>
                   <LogOut size={14} /> {viewT.logoutBtn}
                 </button>
               </>
             ) : (
               <button
                 onClick={() => setLoginModalOpen(true)}
-                className="flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold text-white transition-colors"
-                style={{ backgroundColor: '#0284C7' }}>
+                className="flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold text-white transition-colors bg-sky-500/85 border border-sky-400/50 backdrop-blur-md shadow-sm hover:bg-sky-600/90 dark:bg-sky-500/55 dark:border-sky-300/45 dark:hover:bg-sky-500/70">
                 <LogIn size={14} /> {viewT.loginBtn}
               </button>
             )}
-
-            <div className="flex rounded-lg overflow-hidden h-8 border"
-                 style={{ borderColor: 'var(--color-border)', backgroundColor: theme === 'light' ? 'var(--color-bg-page)' : 'var(--color-bg-card)' }}>
-              {(['ID', 'EN', 'CN'] as const).map(l => (
-                <button
-                  key={l}
-                  onClick={() => setLang(l)}
-                  className={`px-3 text-[10px] font-bold transition-all ${lang === l ? 'bg-blue-600 text-white' : ''}`}
-                  style={lang === l ? undefined : { color: 'var(--color-text-secondary)' }}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-
-            {/* Light/Dark toggle */}
-                          <ThemeDayNightSwitch isDarkMode={isDarkMode} onToggle={toggleTheme} />
           </div>
         </header>
 
         {/* Navigation Tabs (RBAC) - only when authenticated */}
         {isAuthenticated && (
-          <div className="rounded-xl p-4 border shadow-sm" style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
+          <div className="glass-surface rounded-2xl p-4 border" style={{ borderColor: 'var(--color-border)' }}>
             <div className="flex items-center gap-4 overflow-x-auto">
               <button
                 onClick={() => setActiveTab('mro')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap border ${activeTab === 'mro' ? 'bg-blue-600 text-white border-blue-600' : (theme === 'light' ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200' : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border-neutral-700')}`}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap border ${activeTab === 'mro' ? 'bg-blue-600 text-white border-blue-600 dark:bg-sky-500/60 dark:border-sky-400/40 dark:backdrop-blur-md' : (theme === 'light' ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200' : 'dark:bg-white/[0.12] dark:hover:bg-white/[0.20] dark:border-white/25 dark:text-slate-100 dark:backdrop-blur-md')}`}
               >
                 {t.tabMroData}
               </button>
               {(activeDept === 'GA' || activeDept === 'EHS' || activeDept === 'ADMIN ONLY') && (
                 <button
                   onClick={() => setActiveTab('waste')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap border ${activeTab === 'waste' ? 'bg-blue-600 text-white border-blue-600' : (theme === 'light' ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200' : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border-neutral-700')}`}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap border ${activeTab === 'waste' ? 'bg-blue-600 text-white border-blue-600 dark:bg-sky-500/60 dark:border-sky-400/40 dark:backdrop-blur-md' : (theme === 'light' ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200' : 'dark:bg-white/[0.12] dark:hover:bg-white/[0.20] dark:border-white/25 dark:text-slate-100 dark:backdrop-blur-md')}`}
                 >
                   {t.tabWasteScrap}
                 </button>
@@ -1248,7 +1263,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
               {(activeDept === 'PMC' || activeDept === 'PMC-CELL' || activeDept === 'PMC-MODULE' || activeDept === 'ADMIN ONLY') && (
                 <button
                   onClick={() => setActiveTab('master')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap border ${activeTab === 'master' ? 'bg-blue-600 text-white border-blue-600' : (theme === 'light' ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200' : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border-neutral-700')}`}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap border ${activeTab === 'master' ? 'bg-blue-600 text-white border-blue-600 dark:bg-sky-500/60 dark:border-sky-400/40 dark:backdrop-blur-md' : (theme === 'light' ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200' : 'dark:bg-white/[0.12] dark:hover:bg-white/[0.20] dark:border-white/25 dark:text-slate-100 dark:backdrop-blur-md')}`}
                 >
                   {t.tabItemMaster}
                 </button>
@@ -1256,7 +1271,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
               {(activeDept === 'IT' || activeDept === 'ADMIN ONLY') && (
                 <button
                   onClick={() => setActiveTab('users')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap border ${activeTab === 'users' ? 'bg-blue-600 text-white border-blue-600' : (theme === 'light' ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200' : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border-neutral-700')}`}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap border ${activeTab === 'users' ? 'bg-blue-600 text-white border-blue-600 dark:bg-sky-500/60 dark:border-sky-400/40 dark:backdrop-blur-md' : (theme === 'light' ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200' : 'dark:bg-white/[0.12] dark:hover:bg-white/[0.20] dark:border-white/25 dark:text-slate-100 dark:backdrop-blur-md')}`}
                 >
                   {t.tabUserManagement}
                 </button>
@@ -1268,8 +1283,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
         {/* Filter panel (6 Parameters) */}
         {activeTab === 'mro' ? (
         <>
-        <div className="rounded-xl p-5 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4 shadow-lg border"
-             style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
+        <div className="glass-surface rounded-2xl p-5 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4 border relative z-30">
           <div className="space-y-1.5">
             <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>{t.fromDate}</label>
             <CustomDatePicker
@@ -1289,49 +1303,56 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
           <div className="space-y-1.5">
             <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>{t.issuedNo}</label>
             <input type="text" placeholder={t.issuedNoPlaceholder} value={draftFilters.issuedNo} onChange={e => setDraftFilters(p => ({ ...p, issuedNo: e.target.value }))}
-                   className="w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500" />
+                   className="glass-input w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
             <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>{t.itemNo}</label>
             <input type="text" placeholder={t.itemNoPlaceholder} value={draftFilters.itemNo} onChange={e => setDraftFilters(p => ({ ...p, itemNo: e.target.value }))}
-                   className="w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500" />
+                   className="glass-input w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
             <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>{t.wasteScrap}</label>
-            <select value={draftFilters.status} onChange={e => setDraftFilters(p => ({ ...p, status: e.target.value as ScrapStatus | "ALL" }))}
-                    className="w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500">
-              <option value="ALL">{t.all}</option>
-              {SCRAP_CATEGORIES.map(s => <option key={s} value={s}>{s === "In use" ? t.inUse : `${t.scrap}: ${s}`}</option>)}
-            </select>
+            <CustomSelect
+              value={draftFilters.status}
+              onChange={(val) => setDraftFilters(p => ({ ...p, status: val as ScrapStatus | "ALL" }))}
+              options={[
+                { value: 'ALL', label: t.all },
+                ...SCRAP_CATEGORIES.map(s => ({ value: s, label: s === "In use" ? t.inUse : `${t.scrap}: ${s}` }))]}
+              placeholder={t.all}
+            />
           </div>
           <div className="space-y-1.5">
             <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>{t.category}</label>
-            <select value={draftFilters.category} onChange={e => setDraftFilters(p => ({ ...p, category: e.target.value }))}
-                    className="w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500">
-              <option value="ALL">{t.all}</option>
-              {getCategoryOptions(masterItems).map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
+            <CustomSelect
+              value={draftFilters.category}
+              onChange={(val) => setDraftFilters(p => ({ ...p, category: val }))}
+              options={[
+                { value: 'ALL', label: t.all },
+                ...getCategoryOptions(masterItems).map(opt => ({ value: opt.value, label: opt.label }))]}
+              placeholder={t.all}
+            />
           </div>
 
           {activeDept === "ADMIN ONLY" && (
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: '#D97706' }}>{t.adminDept}</label>
-              <select value={draftFilters.adminDept} onChange={e => setDraftFilters(p => ({ ...p, adminDept: e.target.value as Department | "ALL" }))}
-                      className="w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500 cursor-pointer">
-                <option value="ALL">{t.allDepartments}</option>
-                {DEPARTMENTS.filter(d => d !== "ADMIN ONLY").map(d => <option key={d} value={d}>{d}</option>)}
-              </select>
+              <CustomSelect
+                value={draftFilters.adminDept}
+                onChange={(val) => setDraftFilters(p => ({ ...p, adminDept: val as Department | "ALL" }))}
+                options={[
+                  { value: 'ALL', label: t.allDepartments },
+                  ...DEPARTMENTS.filter(d => d !== "ADMIN ONLY").map(d => ({ value: d, label: d }))]}
+                placeholder={t.allDepartments}
+              />
             </div>
           )}
 
           <div className="flex items-end gap-2">
-            <button onClick={() => { handleApplyFilter(); triggerLoading(); }} className="flex-1 flex items-center justify-center gap-1.5 text-white font-bold text-xs h-9 rounded-lg transition-colors"
-                    style={{ backgroundColor: '#5CB85C' }}>
+            <button onClick={() => { handleApplyFilter(); triggerLoading(); }} className="flex-1 flex items-center justify-center gap-1.5 text-white font-bold text-xs h-9 rounded-lg transition-colors bg-emerald-500/90 border border-white/25 backdrop-blur-md shadow-sm hover:bg-emerald-600/90 dark:bg-emerald-500/60 dark:border-white/25 dark:hover:bg-emerald-500/75">
               {t.btnFind}
             </button>
             <button onClick={handleResetFilter}
-                    className="px-3 rounded-lg h-9 transition-colors border"
-                    style={{ backgroundColor: theme === 'light' ? 'var(--color-bg-page)' : 'var(--color-bg-card)', color: 'var(--color-text-primary)', borderColor: 'var(--color-border)' }}
+                    className="glass-btn-secondary px-3 rounded-lg h-9 transition-colors border"
                     title={t.resetTitle}><History size={16} /></button>
           </div>
         </div>
@@ -1339,8 +1360,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
         {/* Toolbar actions — Add new / Edit / Delete only (no Export) */}
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => { setShowItemList(false); setIsAddModalOpen(true); }}
-                  className="flex items-center gap-2 px-4 py-2 text-white font-bold text-xs rounded-lg transition-all active:scale-95"
-                  style={{ backgroundColor: '#0284C7' }}>
+                  className="flex items-center gap-2 px-4 py-2 text-white font-bold text-xs rounded-lg transition-all active:scale-95 bg-sky-500/85 border border-sky-400/50 backdrop-blur-md shadow-sm hover:bg-sky-600/90 dark:bg-sky-500/55 dark:border-sky-300/45 dark:hover:bg-sky-500/70">
             <Plus size={16} /> {t.btnAdd}
           </button>
           <button disabled={!selectedId} onClick={() => {
@@ -1355,84 +1375,61 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
             <Pencil size={14} style={{ color: 'var(--color-text-link)' }} /> {t.btnEdit}
           </button>
           <button disabled={!selectedId || (deleteLocked && activeDept !== "ADMIN ONLY")} onClick={() => handleDelete()}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all disabled:opacity-30 disabled:cursor-not-allowed border ${theme === 'light' ? 'bg-red-50 text-red-600 border-red-300 hover:bg-red-100 hover:text-red-700' : 'bg-neutral-800 text-neutral-300 border-neutral-700 hover:bg-red-950/30 hover:text-red-400'}`}>
+                  className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed border ${theme === 'light' ? 'bg-red-50 text-red-600 border-red-300 hover:bg-red-100 hover:text-red-700' : 'bg-rose-500/55 text-white border-white/25 backdrop-blur-md hover:bg-rose-500/70 shadow-sm'}`}>
             <Trash2 size={14} /> {t.btnDelete}
           </button>
         </div>
 
         {/* Delete 3-day rule hint */}
-        <div className="rounded-lg px-3 py-2 text-[10px] flex items-start gap-2 border"
-             style={{
-               backgroundColor: isDarkMode ? '#27272A' : '#FEF3C7',
-               borderColor: isDarkMode ? '#3F3F46' : '#FDE68A',
-               color: isDarkMode ? '#E4E4E7' : '#92400E'
-             }}>
+        <div className="rounded-lg px-3 py-2 text-[10px] flex items-start gap-2 border bg-amber-50/75 border-amber-300/80 text-amber-900 dark:bg-amber-500/15 dark:border-amber-400/35 dark:text-amber-200 backdrop-blur-sm">
           <ClockIcon size={12} className="mt-0.5 shrink-0" />
           <span>{t.deleteHint}</span>
         </div>
 
         {/* Pagination Bar (Top) */}
-        <div className={`flex flex-wrap items-center justify-between gap-3 mb-3 px-4 py-2.5 rounded-xl border ${isDarkMode ? 'bg-neutral-900/80 border-neutral-800 text-neutral-400' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
-          <div className="text-[11px] font-mono">
-            {t.records}: <span className={`font-bold ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`}>{startRow} - {endRow}</span> {t.of} {recordCount}
-            <span className="mx-2">|</span>
-            {t.page} <span className={`font-bold ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`}>{currentPage}</span> {t.of} {totalPages}
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5 text-[10px] font-semibold">
-              <span>{t.show}</span>
-              <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value) as 25|50|100|500); setCurrentPage(1); }}
-                      className={`rounded px-1.5 py-0.5 border text-xs focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 ${theme === 'light' ? 'bg-white border-slate-300 text-slate-900' : 'bg-neutral-800 border-neutral-700 text-neutral-100'}`}>
-                <option value={25}>25</option>
-                <option value={50}>50</option>
-                <option value={100}>100</option>
-                <option value={500}>500</option>
-              </select>
-              <span>{t.rows}</span>
-            </div>
-            <div className={`flex items-center border rounded overflow-hidden ${theme === 'light' ? 'border-slate-300' : 'border-neutral-700'}`}>
-              <button onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                      disabled={currentPage === 1}
-                      className={`px-2 py-1.5 disabled:opacity-30 transition-colors border-r ${theme === 'light' ? 'border-slate-300 hover:bg-slate-100' : 'border-neutral-700 hover:bg-neutral-800'}`}>
-                <ChevronLeft size={14} />
-              </button>
-              <div className={`px-3 py-1.5 text-[11px] font-bold ${theme === 'light' ? 'bg-white text-slate-900' : 'bg-neutral-800 text-neutral-100'}`}>
-                {currentPage} / {totalPages}
-              </div>
-              <button onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-                      disabled={currentPage >= totalPages}
-                      className={`px-2 py-1.5 disabled:opacity-30 transition-colors border-l ${theme === 'light' ? 'border-slate-300 hover:bg-slate-100' : 'border-neutral-700 hover:bg-neutral-800'}`}>
-                <ChevronRight size={14} />
-              </button>
-            </div>
-          </div>
-        </div>
+        <div className="glass-surface rounded-2xl overflow-hidden mb-4 relative z-10">
+          <PaginationToolbar
+            startRow={startRow}
+            endRow={endRow}
+            total={recordCount}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            pageSizeOptions={[25, 50, 100, 500]}
+            onPageSizeChange={(size) => { setPageSize(size as 25|50|100|500); setCurrentPage(1); }}
+            onPrev={() => setCurrentPage(Math.max(1, currentPage - 1))}
+            onNext={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+            recordsLabel={t.data}
+            ofLabel={t.of}
+            pageLabel={t.page}
+            showLabel={t.show}
+            rowsLabel={t.rows}
+          />
 
-        {/* Data table */}
-        <div className="rounded-xl overflow-hidden shadow-lg border" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-card)' }}>
-          <div className="relative overflow-auto max-h-[68vh] rounded-t-xl border border-slate-200 dark:border-neutral-800 table-scrollbar">
-        {isLoading && (
-            <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
-              <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
-            </div>
-        )}
+          {/* Data table */}
+          <div className="relative overflow-auto max-h-[68vh] table-scrollbar">
+            {isLoading && (
+              <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-slate-900/70' : 'bg-white/75'}`}>
+                <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
+              </div>
+            )}
             <table className="w-full text-left border-separate border-spacing-0 min-w-[1680px]">
               <thead className="text-[11px] font-bold uppercase tracking-wider">
                 <tr>
-                  <th className="sticky top-0 left-0 z-30 px-4 py-3.5 w-12 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colSel}</th>
-                  <th className="sticky top-0 z-20 px-4 py-3.5 w-12 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colNo}</th>
-                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colDept}</th>
-                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colIssuedNo}</th>
-                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colIssuedDate}</th>
-                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colAge}</th>
-                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colItemNo}</th>
-                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left min-w-[260px] bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colItemName}</th>
-                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colCategory}</th>
-                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colUom}</th>
-                  <th className="sticky top-0 z-20 px-4 py-3.5 text-right whitespace-nowrap tabular-nums bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colQty}</th>
-                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colApplicant}</th>
-                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colStoreLoc}</th>
-                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colWaste}</th>
+                  <th className="sticky top-0 left-0 z-30 px-4 py-3.5 w-12 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colSel}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 w-12 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colNo}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colDept}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colIssuedNo}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colIssuedDate}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colAge}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colItemNo}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left min-w-[260px] glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colItemName}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colCategory}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colUom}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-right whitespace-nowrap tabular-nums glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colQty}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colApplicant}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colStoreLoc}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colWaste}</th>
                 </tr>
               </thead>
               <tbody className="text-[11px] [&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
@@ -1444,7 +1441,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
                     <tr key={rec.id} onClick={() => setSelectedId(rec.id)}
                         className="cursor-pointer transition-colors"
                         style={{ backgroundColor: isSelected ? (theme === 'light' ? '#EFF6FF' : '#1E3A8A40') : undefined }}>
-                      <td className={`sticky left-0 z-10 px-4 py-3.5 text-center whitespace-nowrap align-middle ${isSelected ? (theme === 'light' ? 'bg-[#EFF6FF]' : 'bg-[#1E2846]') : (theme === 'light' ? 'bg-white' : 'bg-neutral-900')}`}>
+                      <td className={`sticky left-0 z-10 px-4 py-3.5 text-center whitespace-nowrap align-middle ${isSelected ? 'bg-[var(--color-hover-row)]' : (theme === 'light' ? 'bg-white/25' : 'bg-white/03')}`}>
                         <div className={`w-3.5 h-3.5 mx-auto rounded-full border flex items-center justify-center transition-all ${isSelected ? 'bg-blue-600 border-blue-600' : ''}`}
                              style={isSelected ? undefined : { borderColor: '#9CA3AF' }}>
                           {isSelected && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
@@ -1455,7 +1452,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
                         <span className={`px-1.5 py-0.5 rounded font-mono font-bold text-[9px] ${
                           theme === 'light'
                             ? 'bg-slate-100 text-slate-900 border border-slate-200'
-                            : 'bg-neutral-800 text-neutral-100 border border-neutral-700'
+                            : 'dark:bg-white/[0.10] dark:text-slate-200 border border-slate-500/25'
                         }`}>{rec.dept}</span>
                       </td>
                       <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono font-bold">{rec.issuedNo}</td>
@@ -1513,8 +1510,18 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
                   );
                 }) : (
                   <tr>
-                    <td colSpan={15} className="py-20 text-center italic" style={{ color: 'var(--color-text-secondary)' }}>
-                      {t.noData} <strong>{activeDept}</strong>.
+                    <td colSpan={15} className="py-12">
+                      <div className="flex flex-col items-center justify-center gap-2 text-center">
+                        <div className="w-12 h-12 rounded-full bg-slate-100 glass-pill flex items-center justify-center text-slate-400 border border-slate-300/30 dark:border-white/10">
+                          <SearchX size={22} />
+                        </div>
+                        <span className="text-sm font-medium text-slate-700 dark:text-neutral-200">{t.noData} <strong>{activeDept}</strong>.</span>
+                        <span className="text-xs text-slate-500 dark:text-neutral-400">{t.noDataSuggestion}</span>
+                        <button onClick={handleResetFilter}
+                                className="mt-2 inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1f314f] transition-colors">
+                          <History size={13} /> {t.btnReset}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 )}
@@ -1535,13 +1542,13 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
 
       {/* ===================== MODAL ADD NEW ===================== */}
       <div className={`fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto ${isAddModalOpen ? '' : 'hidden'}`}>
-        <div className="fixed inset-0" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }} onClick={() => setIsAddModalOpen(false)} />
-        <div className="relative w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border shadow-2xl z-10"
-             style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}>
-          <div className="shrink-0 flex items-center justify-between gap-2 px-6 py-4 border-b" style={{ borderColor: 'var(--color-border)' }}>
-            <h2 className="text-lg font-bold">{t.addTitle}</h2>
-            <button type="button" onClick={() => setIsAddModalOpen(false)} className="p-1 rounded-lg hover:opacity-70" style={{ color: 'var(--color-text-secondary)' }}><X size={20} /></button>
-          </div>
+        <div className="fixed inset-0 glass-modal-backdrop" onClick={() => setIsAddModalOpen(false)} />
+        <div className="relative w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border shadow-2xl z-10 glass-modal"
+             style={{ color: 'var(--color-text-primary)' }}>
+          <div className="shrink-0 flex items-center justify-between gap-2 px-6 py-4 border-b border-slate-200/60 dark:border-white/10">
+                      <h2 className="text-lg font-bold">{t.addTitle}</h2>
+                      <button type="button" onClick={() => setIsAddModalOpen(false)} className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer"><X size={20} /></button>
+                    </div>
           <div className="flex-1 overflow-y-auto px-6 py-4">
           <p className="text-[10px] mb-4" style={{ color: 'var(--color-text-secondary)' }}>{t.addDesc}</p>
 
@@ -1549,18 +1556,20 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
             <div>
               <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.labelDept}</label>
               {activeDept !== 'ADMIN ONLY' ? (
-              <div className={`w-full rounded-lg px-3 py-2 border text-xs cursor-not-allowed flex items-center gap-2 ${isDarkMode ? 'bg-neutral-800/80 border-neutral-700 text-neutral-300' : 'bg-slate-100 border-slate-300 text-slate-700'}`}>
+              <div className={`w-full rounded-lg px-3 py-2 border text-xs cursor-not-allowed flex items-center gap-2 ${isDarkMode ? 'dark:bg-white/[0.08] border-slate-500/35 text-slate-100' : 'bg-slate-100 border-slate-300 text-slate-700'}`}>
               <Lock size={12} />
               <span className="font-mono font-bold">{activeDept}</span>
               </div>
               ) : (
-                <select className="w-full rounded-lg px-3 py-2 border text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                        style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-card)', color: 'var(--color-text-primary)' }}>
-                  {DEPARTMENTS.filter(d => d !== 'ADMIN ONLY').map(d => <option key={d} value={d}>{d}</option>)}
-                </select>
+                <CustomSelect
+                  value=""
+                  onChange={() => { /* inert: matches original uncontrolled select — no state wired */ }}
+                  options={DEPARTMENTS.filter(d => d !== 'ADMIN ONLY').map(d => ({ value: d, label: d }))}
+                  placeholder={DEPARTMENTS.find(d => d !== 'ADMIN ONLY') ?? ''}
+                />
               )}
             </div>
-            <div className="relative z-40" ref={itemSearchRef}>
+            <div className="relative z-30" ref={itemSearchRef}>
               <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.labelItemNo}</label>
               <div className="relative">
                 <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--color-text-secondary)' }} />
@@ -1570,8 +1579,8 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
                   onChange={e => { setItemQuery(e.target.value); setShowItemList(true); }}
                   onFocus={() => setShowItemList(true)}
                   placeholder={t.searchItemPlaceholder}
-                  className="w-full rounded-lg pl-8 pr-8 py-2 border text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                  style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-card)', color: 'var(--color-text-primary)' }}
+                  className="w-full rounded-lg pl-8 pr-8 py-2 border text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 hover:border-slate-400/80 dark:hover:border-white/30 transition-colors bg-white/60 dark:bg-white/[0.09] border-slate-300/70 dark:border-white/15"
+                  style={{ borderColor: 'var(--color-primary)', color: 'var(--color-text-primary)' }}
                 />
                 {selectedItem && (
                   <button type="button" onClick={() => { setSelectedItem(null); setItemQuery(''); }}
@@ -1583,26 +1592,25 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
               </div>
 
               {showItemList && (
-                <div className="absolute top-full left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-lg border shadow-xl z-50"
-                     style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
+                <div className="absolute top-full left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-lg z-[60] bg-white/95 border border-slate-200/90 shadow-2xl shadow-slate-900/15 backdrop-blur-xl dark:bg-[#111e35]/95 dark:border-sky-400/25 dark:shadow-2xl dark:shadow-black/60"
+                     role="listbox">
                   {filteredItems.length === 0 && (
-                    <div className="px-3 py-2 text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>{t.noItemFound}</div>
+                    <div className="px-3 py-2 text-[11px] text-slate-500 dark:text-slate-300">{t.noItemFound}</div>
                   )}
                   {filteredItems.map(([code, item]) => (
                     <button key={code} type="button"
                             onClick={() => { setSelectedItem(code); setItemQuery(code); setShowItemList(false); }}
-                            className={`w-full text-left px-3 py-2 border-b last:border-b-0 transition-colors ${theme === 'light' ? 'hover:bg-blue-50' : 'hover:bg-neutral-800'}`}
-                            style={{ borderColor: 'var(--color-border)' }}>
+                            className="w-full text-left px-3 py-2 border-b last:border-b-0 border-slate-200/70 dark:border-white/10 transition-colors text-slate-800 dark:text-slate-100 hover:bg-sky-500/10 dark:hover:bg-white/10">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-[11px] font-bold" style={{ color: 'var(--color-text-link)' }}>{code}</span>
                         <span className="text-[10px] font-bold whitespace-nowrap text-emerald-700 dark:text-emerald-400">
                           {t.availableQty}: {getAvailableQty(code, mroRecords, masterItems)} {(() => { const cn = item?.cn_uom || ''; const en = item?.en_uom || item?.uom || ''; return (cn && en) ? `${cn} / ${en}` : (cn || en || ''); })()}
                         </span>
                       </div>
-                      <div className="text-[10px] leading-snug mt-0.5" style={{ color: 'var(--color-text-primary)' }}>
+                      <div className="text-[10px] leading-snug mt-0.5 text-slate-800 dark:text-slate-100">
                         [EN] {item?.nameEN || item?.nameID || code}
                       </div>
-                      <div className="text-[9px] leading-snug" style={{ color: 'var(--color-text-secondary)' }}>
+                      <div className="text-[9px] leading-snug text-slate-500 dark:text-slate-300">
                         [CN] {item?.nameCN || '— [CN] belum diisi —'}
                       </div>
                     </button>
@@ -1614,7 +1622,7 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
 
           {/* Master Item Info Box */}
           {currentMasterItem && (
-            <div className={`rounded-lg p-3 mb-4 grid grid-cols-3 gap-4 text-[10px] border ${isDarkMode ? 'bg-neutral-900 border-neutral-700' : 'bg-white border-slate-200'}`}>
+            <div className={`rounded-lg p-3 mb-4 grid grid-cols-3 gap-4 text-[10px] border ${isDarkMode ? 'bg-white/[0.06] border-white/15' : 'bg-white border-slate-200'}`}>
               <div>
                 <div className="font-bold uppercase text-[9px] text-slate-600 dark:text-neutral-400">{t.itemCategory}</div>
                 <div className="flex flex-col leading-tight mt-0.5">
@@ -1655,39 +1663,37 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
             <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.issuedListItems}</label>
             <div className="relative overflow-auto max-h-[68vh] rounded-t-xl border border-slate-200 dark:border-neutral-800 table-scrollbar">
         {isLoading && (
-            <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
+            <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-slate-900/70' : 'bg-white/75'}`}>
               <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
             </div>
         )}
               <table className="w-full text-xs border-separate border-spacing-0 min-w-[1100px]">
                 <thead className="text-[11px] font-bold uppercase tracking-wider">
                   <tr>
-                    <th className="sticky top-0 left-0 z-30 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.tblNo}</th>
-                    <th className="sticky top-0 z-20 px-4 py-3.5 text-left min-w-[180px] whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.tblApplicant}</th>
-                    <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.tblIssuedNo}</th>
-                    <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.tblDate}</th>
-                    <th className="sticky top-0 z-20 px-4 py-3.5 text-right whitespace-nowrap tabular-nums bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.tblQty}</th>
-                    <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap min-w-[130px] bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.tblStoreLoc}</th>
-                    <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.tblAction}</th>
+                    <th className="sticky top-0 left-0 z-30 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.tblNo}</th>
+                    <th className="sticky top-0 z-20 px-4 py-3.5 text-left min-w-[180px] whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.tblApplicant}</th>
+                    <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.tblIssuedNo}</th>
+                    <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.tblDate}</th>
+                    <th className="sticky top-0 z-20 px-4 py-3.5 text-right whitespace-nowrap tabular-nums glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.tblQty}</th>
+                    <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap min-w-[130px] glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.tblStoreLoc}</th>
+                    <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.tblAction}</th>
                   </tr>
                 </thead>
                 <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
                   {issuedRows.map((row, idx) => (
                     <tr key={row.id}>
-                    <td className={`sticky left-0 z-10 px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500 ${isDarkMode ? 'bg-neutral-900' : 'bg-white'}`}>{idx + 1}</td>
+                    <td className={`sticky left-0 z-10 px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500 ${isDarkMode ? 'bg-white/03' : 'bg-white/25'}`}>{idx + 1}</td>
                       <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle min-w-[180px]">
-                        <select className="w-full rounded-lg px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                                style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-primary)', backgroundColor: 'var(--color-bg-page)' }}
-                                value={row.applicant}
-                                onChange={e => {
-                                  const next = [...issuedRows];
-                                  next[idx] = { ...next[idx], applicant: e.target.value };
-                                  setIssuedRows(next);
-                                }}>
-                          {getApplicants(activeDept).map(name => (
-                            <option key={name}>{name}</option>
-                          ))}
-                        </select>
+                        <CustomSelect
+                          value={row.applicant}
+                          onChange={(val) => {
+                            const next = [...issuedRows];
+                            next[idx] = { ...next[idx], applicant: val };
+                            setIssuedRows(next);
+                          }}
+                          options={getApplicants(activeDept).map(name => ({ value: name, label: name }))}
+                          placeholder={getApplicants(activeDept)[0] || ''}
+                        />
                       </td>
                       <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle min-w-[145px]">
                         <input type="text" className="w-full rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
@@ -1723,18 +1729,16 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
                                style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-primary)', backgroundColor: 'var(--color-bg-page)' }} />
                       </td>
                       <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle min-w-[130px]">
-                        <select className="w-full rounded-lg px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 min-w-[130px]"
-                                style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-primary)', backgroundColor: 'var(--color-bg-page)' }}
-                                value={row.storeLoc}
-                                onChange={e => {
-                                  const next = [...issuedRows];
-                                  next[idx] = { ...next[idx], storeLoc: e.target.value };
-                                  setIssuedRows(next);
-                                }}>
-                          <option value="TMAI-001">TMAI-001</option>
-                          <option value="TMAI-002">TMAI-002</option>
-                          <option value="TMAI-003">TMAI-003</option>
-                        </select>
+                        <CustomSelect
+                          value={row.storeLoc}
+                          onChange={(val) => {
+                            const next = [...issuedRows];
+                            next[idx] = { ...next[idx], storeLoc: val };
+                            setIssuedRows(next);
+                          }}
+                          options={['TMAI-001', 'TMAI-002', 'TMAI-003'].map(v => ({ value: v, label: v }))}
+                          placeholder="TMAI-001"
+                        />
                       </td>
                       <td className="px-3 py-2 border text-center" style={{ borderColor: 'var(--color-border)' }}>
                         <button type="button"
@@ -1769,10 +1773,9 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
           </div>
 
           </div>
-          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-card)' }}>
-            <button type="button" onClick={() => setIsAddModalOpen(false)} className="px-4 py-2 rounded-lg border text-xs font-bold"
-                    style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}>{t.btnCancel}</button>
-            <button type="button" disabled={addSaveBlocked} onClick={handleSaveMro} className="px-4 py-2 rounded-lg text-white text-xs font-bold hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed" style={{ backgroundColor: '#0284C7' }}>{t.btnSave}</button>
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-slate-200/60 dark:border-white/10 bg-transparent">
+            <button type="button" onClick={() => setIsAddModalOpen(false)} className="px-4 py-2 rounded-lg border text-xs font-bold transition-colors bg-white/70 hover:bg-slate-100/90 text-slate-700 border-slate-300/70 dark:bg-white/[0.12] dark:hover:bg-white/[0.20] dark:text-slate-100 dark:border-white/25">{t.btnCancel}</button>
+            <button type="button" disabled={addSaveBlocked} onClick={handleSaveMro} className="px-4 py-2 rounded-lg text-white text-xs font-bold transition-colors bg-sky-600 hover:bg-sky-700 disabled:opacity-50 disabled:cursor-not-allowed">{t.btnSave}</button>
           </div>
         </div>
       </div>
@@ -1818,13 +1821,13 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
 
       {/* ===================== MODAL UPDATE (EDIT WASTE/SCRAP) ===================== */}
       <div className={`fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto ${isEditModalOpen ? '' : 'hidden'}`}>
-        <div className="fixed inset-0" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }} onClick={() => setIsEditModalOpen(false)} />
-        <div className="relative w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border shadow-2xl z-10"
-             style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}>
-          <div className="shrink-0 flex items-center justify-between gap-2 px-6 py-4 border-b" style={{ borderColor: 'var(--color-border)' }}>
-            <h2 className="text-lg font-bold">{t.editTitle}</h2>
-            <button onClick={() => setIsEditModalOpen(false)} className="p-1 rounded-lg hover:opacity-70" style={{ color: 'var(--color-text-secondary)' }}><X size={20} /></button>
-          </div>
+        <div className="fixed inset-0 glass-modal-backdrop" onClick={() => setIsEditModalOpen(false)} />
+        <div className="relative w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border shadow-2xl z-10 glass-modal"
+             style={{ color: 'var(--color-text-primary)' }}>
+          <div className="shrink-0 flex items-center justify-between gap-2 px-6 py-4 border-b border-slate-200/60 dark:border-white/10">
+                      <h2 className="text-lg font-bold">{t.editTitle}</h2>
+                      <button onClick={() => setIsEditModalOpen(false)} className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer"><X size={20} /></button>
+                    </div>
 
           <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
             {(() => {
@@ -1905,33 +1908,33 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.editStoreLoc}</label>
-                <input type="text" value={editStoreLoc} onChange={e => setEditStoreLoc(e.target.value)} className="w-full rounded-lg px-3 py-2 border text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                       style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-card)', color: 'var(--color-text-primary)' }} />
+                <input type="text" value={editStoreLoc} onChange={e => setEditStoreLoc(e.target.value)} className="w-full rounded-lg px-3 py-2 border text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 hover:border-slate-400/80 dark:hover:border-white/30 transition-colors bg-white/60 dark:bg-white/[0.09] border-slate-300/70 dark:border-white/15"
+                       style={{ color: 'var(--color-text-primary)' }} />
               </div>
               <div>
                 <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.editQty}</label>
-                <input type="number" min="1" value={editQty} onChange={e => setEditQty(Number(e.target.value))} className="w-full rounded-lg px-3 py-2 border text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                       style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-card)', color: 'var(--color-text-primary)' }} />
+                <input type="number" min="1" value={editQty} onChange={e => setEditQty(Number(e.target.value))} className="w-full rounded-lg px-3 py-2 border text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 hover:border-slate-400/80 dark:hover:border-white/30 transition-colors bg-white/60 dark:bg-white/[0.09] border-slate-300/70 dark:border-white/15"
+                       style={{ color: 'var(--color-text-primary)' }} />
               </div>
             </div>
             <div className="mt-3">
               <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.editApplicant}</label>
-              <select value={editApplicant} onChange={e => setEditApplicant(e.target.value)}
-                      className="w-full rounded-lg px-3 py-2 border text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                      style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-card)', color: 'var(--color-text-primary)' }}>
-                {(() => {
+              <CustomSelect
+                value={editApplicant}
+                onChange={(val) => setEditApplicant(val)}
+                options={(() => {
                   const list = getApplicants(activeDept);
                   const opts = editApplicant && !list.includes(editApplicant) ? [editApplicant, ...list] : list;
-                  return opts.map(name => (<option key={name} value={name}>{name}</option>));
-                })()}
-              </select>
+                  return opts;
+                })().map(name => ({ value: name, label: name }))}
+                placeholder=""
+              />
             </div>
           </div>
 
-          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-card)' }}>
-            <button onClick={() => setIsEditModalOpen(false)} className="px-4 py-2 rounded-lg border text-xs font-bold"
-                    style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}>{t.btnCancel}</button>
-            <button disabled={editQtyInvalid || !editStoreLoc.trim()} onClick={handleUpdateMro} className="px-4 py-2 rounded-lg text-white text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed" style={{ backgroundColor: '#0284C7' }}>{t.btnUpdate}</button>
+          <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-slate-200/60 dark:border-white/10 bg-transparent">
+            <button onClick={() => setIsEditModalOpen(false)} className="px-4 py-2 rounded-lg border text-xs font-bold transition-colors bg-white/70 hover:bg-slate-100/90 text-slate-700 border-slate-300/70 dark:bg-white/[0.12] dark:hover:bg-white/[0.20] dark:text-slate-100 dark:border-white/25">{t.btnCancel}</button>
+            <button disabled={editQtyInvalid || !editStoreLoc.trim()} onClick={handleUpdateMro} className="px-4 py-2 rounded-lg text-white text-xs font-bold transition-colors bg-sky-600 hover:bg-sky-700 disabled:opacity-50 disabled:cursor-not-allowed">{t.btnUpdate}</button>
           </div>
         </div>
       </div>
@@ -1948,14 +1951,14 @@ const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
         </div>
       </div>
       {isSubmitting && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 backdrop-blur-[1px]">
-          <div className={`px-8 py-6 rounded-2xl shadow-2xl border ${isDarkMode ? 'bg-neutral-900 border-neutral-800' : 'bg-white border-slate-200'}`}>
+        <div className="fixed inset-0 z-[70] flex items-center justify-center glass-modal-backdrop">
+          <div className={`px-8 py-6 rounded-2xl border glass-modal ${isDarkMode ? 'text-neutral-100' : 'text-slate-900'}`}>
             <SquareLoader label={lang === 'ID' ? 'Memproses...' : lang === 'CN' ? '处理中...' : 'Processing...'} />
           </div>
         </div>
       )}
       {authTransition && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 backdrop-blur-[1px]">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center glass-modal-backdrop">
           <SquareLoader label={authTransition === 'login' ? t.authLoadingLogin : t.authLoadingLogout} />
         </div>
       )}

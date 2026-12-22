@@ -1,10 +1,8 @@
 /*
- * From Uiverse.io by alexruix - @url:`https://uiverse.io/alexruix/slippery-snail-18`
- * MIT License, Copyright (c) alexruix (Alex Ruiz)
- * Adapted to React (Light/Dark Mode Scoped) for MRO Login Modal
+ * Floating input labels - glass-appropriate styling
+ * Removed white background boxes, labels now float over glass surface
  */
 
-/* --- Light Mode (default) --- */
 .mro-login-input-group {
   position: relative;
   width: 100%;
@@ -32,7 +30,7 @@
   left: 1rem;
   top: 0.95rem;
   padding: 0 0.25rem;
-  background: #ffffff; /* matches modal card in light mode */
+  background: transparent; /* No white box - floats over glass */
   color: #64748b;
   font-size: 0.875rem;
   transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -49,7 +47,7 @@
 /* --- Dark Mode (scoped to login modal) --- */
 [data-theme='dark'] .mro-login-input {
   border-color: #525252; /* neutral-600 */
-  background: var(--color-bg-card); /* matches modal card (#18181B) */
+  background: #18181B; /* matches modal card in dark mode */
   color: #f5f5f5;
 }
 
@@ -59,11 +57,6 @@
 }
 
 [data-theme='dark'] .mro-login-label {
-  background: var(--color-bg-card); /* same as modal card */
+  background: transparent; /* No white box - floats over glass */
   color: #a3a3a3;
-}
-
-[data-theme='dark'] .mro-login-input:focus ~ .mro-login-label,
-[data-theme='dark'] .mro-login-input:not(:placeholder-shown) ~ .mro-login-label {
-  color: #2196f3;
 }

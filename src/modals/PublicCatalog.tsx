@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, ChevronLeft, ChevronRight, History } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, History, SearchX } from 'lucide-react';
+import { PaginationToolbar } from '../components/PaginationToolbar';
 import { SquareLoader } from '../components/SquareLoader';
 import { mroApi, resolveItemName } from '../services/mroApi';
 import { ITEM_CATEGORY_LABELS } from '../data/itemCategoryReference';
 import { DashboardSummary } from '../components/DashboardSummary';
 import { CustomDatePicker } from '../components/CustomDatePicker';
+import { CustomSelect } from '../components/CustomSelect';
 
 interface PublicCatalogProps {
   lang: 'ID' | 'EN' | 'CN';
@@ -38,6 +40,7 @@ const LABELS = {
     show: 'Tampilkan',
     rows: 'Baris',
     go: 'hal',
+    page: 'Halaman',
     of: 'dari',
     records: 'Menampilkan',
     noData: 'Tidak ada data transaksi.',
@@ -67,6 +70,7 @@ const LABELS = {
     show: 'Show',
     rows: 'rows',
     go: 'page',
+    page: 'Page',
     of: 'of',
     records: 'Showing',
     noData: 'No transaction data.',
@@ -96,6 +100,7 @@ const LABELS = {
     show: '显示',
     rows: '行',
     go: '页',
+    page: '页',
     of: '共',
     records: '显示',
     noData: '暂无交易数据。',
@@ -142,7 +147,12 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRe
   };
 
   const categories = useMemo(
-    () => Array.from(new Set(Object.values(masterItems).map((i: any) => i.category))).sort(),
+    () => Object.keys(ITEM_CATEGORY_LABELS)
+      .map(code => {
+        const def = ITEM_CATEGORY_LABELS[code as string] || {};
+        return { value: code, label: def.ref ? `${def.ref} - ${def.EN} (${def.CN})` : code };
+      })
+      .sort((a, b) => a.value.localeCompare(b.value)),
     []
   );
 
@@ -176,20 +186,14 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRe
     triggerLoading();
   };
 
-  const inputStyle = {
-    borderColor: 'var(--color-border)',
-    backgroundColor: 'var(--color-bg-page)',
-    color: 'var(--color-text-primary)',
-  } as const;
-
   return (
     <div className="space-y-4">
       {/* Dashboard KPI Cards */}
       <DashboardSummary lang={lang} theme={theme} mroRecords={mroRecords} />
 
             {/* Search & Filter Card */}
-            <div className="rounded-xl p-5 border shadow-sm"
-                 style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
+            <div className="glass-surface rounded-xl p-5 border relative z-30"
+                 style={{ borderColor: 'var(--color-border)' }}>
               <h2 className="text-base font-bold mb-1">{t.title}</h2>
               <p className="text-[11px] mb-4" style={{ color: 'var(--color-text-secondary)' }}>{t.subtitle}</p>
 
@@ -212,100 +216,77 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRe
             <label className="text-[10px] font-bold uppercase tracking-wider block" style={{ color: 'var(--color-text-secondary)' }}>{t.issuedNo}</label>
             <input type="text" value={draftFilters.issuedNo} placeholder={t.issuedNoPh}
                    onChange={e => setDraftFilters(p => ({ ...p, issuedNo: e.target.value }))}
-                   className="w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                   style={inputStyle} />
+                   className="glass-input w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
             <label className="text-[10px] font-bold uppercase tracking-wider block" style={{ color: 'var(--color-text-secondary)' }}>{t.itemNo}</label>
             <input type="text" value={draftFilters.itemNo} placeholder={t.itemNoPh}
                    onChange={e => setDraftFilters(p => ({ ...p, itemNo: e.target.value }))}
-                   className="w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                   style={inputStyle} />
+                   className="glass-input w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
             <label className="text-[10px] font-bold uppercase tracking-wider block" style={{ color: 'var(--color-text-secondary)' }}>{t.category}</label>
-            <select value={draftFilters.category}
-                    onChange={e => setDraftFilters(p => ({ ...p, category: e.target.value }))}
-                    className="w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                    style={inputStyle}>
-              <option value="ALL">{t.all}</option>
-              {categories.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
+            <CustomSelect
+              options={[{ value: 'ALL', label: t.all }, ...categories.map(c => ({ value: c.value, label: c.label }))]}
+              value={draftFilters.category}
+              onChange={val => setDraftFilters(p => ({ ...p, category: val }))}
+              placeholder={t.all}
+            />
           </div>
         </div>
 
         <div className="flex items-center gap-2 mt-4">
           <button onClick={handleApplyFilter}
-                  className="inline-flex items-center gap-2 px-4 h-9 rounded-lg text-xs font-bold text-white transition-colors"
-                  style={{ backgroundColor: '#5CB85C' }}>
+                  className="inline-flex items-center gap-2 px-4 h-9 rounded-lg text-xs font-bold text-white transition-colors bg-emerald-600 hover:bg-emerald-700 shadow-sm">
             <Search size={14} />
             {t.btnFind}
           </button>
           <button onClick={handleResetFilter}
-                  className="inline-flex items-center justify-center px-3 h-9 rounded-lg border transition-colors"
-                  style={{ backgroundColor: isDarkMode ? 'var(--color-bg-card)' : 'var(--color-bg-page)', color: 'var(--color-text-primary)', borderColor: 'var(--color-border)' }}
+                  className="glass-btn-secondary inline-flex items-center justify-center px-3 h-9 rounded-lg border transition-colors"
                   title={t.reset}>
             <History size={16} />
           </button>
         </div>
       </div>
 
-      {/* Table Card */}
-      <div className="rounded-xl p-5 border shadow-sm"
-           style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
-        <div className="text-[11px] font-bold mb-3" style={{ color: 'var(--color-text-secondary)' }}>
-          {filteredRecords.length} {t.found}
-        </div>
-
+      {/* Table Card — Toolbar Pagination + Tabel dalam 1 container glass */}
+      <div className="glass-surface rounded-2xl overflow-hidden relative z-10">
         {/* Pagination Bar (Top) */}
-        <div className={`flex flex-wrap items-center justify-between gap-3 mb-3 px-4 py-2.5 rounded-xl border ${isDarkMode ? 'bg-neutral-900/80 border-neutral-800 text-neutral-400' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
-          <div className="text-[11px] font-mono">
-            {t.records} <span className={`font-bold ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`}>{startRow} - {endRow}</span> {t.of} {filteredRecords.length}
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5 text-[10px] font-semibold">
-              <span>{t.show}</span>
-              <select value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setCurrentPage(1); triggerLoading(); }}
-                      className={`rounded px-1.5 py-0.5 border text-xs focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 ${isDarkMode ? 'bg-neutral-800 border-neutral-700 text-neutral-100' : 'bg-white border-slate-300 text-slate-900'}`}>
-                {[10, 25, 50, 100].map(s => <option key={s} value={s}>{s}</option>)}
-              </select>
-              <span>{t.rows}</span>
-            </div>
-            <div className={`flex items-center border rounded overflow-hidden ${isDarkMode ? 'border-neutral-700' : 'border-slate-300'}`}>
-              <button onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                      disabled={currentPage === 1}
-                      className={`px-2 py-1.5 disabled:opacity-30 transition-colors border-r ${isDarkMode ? 'border-neutral-700 hover:bg-neutral-800' : 'border-slate-300 hover:bg-slate-100'}`}>
-                <ChevronLeft size={14} />
-              </button>
-              <div className={`px-3 py-1.5 text-[11px] font-bold ${isDarkMode ? 'bg-neutral-800 text-neutral-100' : 'bg-white text-slate-900'}`}>
-                {currentPage} {t.go} {totalPages}
-              </div>
-              <button onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-                      disabled={currentPage >= totalPages}
-                      className={`px-2 py-1.5 disabled:opacity-30 transition-colors border-l ${isDarkMode ? 'border-neutral-700 hover:bg-neutral-800' : 'border-slate-300 hover:bg-slate-100'}`}>
-                <ChevronRight size={14} />
-              </button>
-            </div>
-          </div>
-        </div>
+        <PaginationToolbar
+          startRow={startRow}
+          endRow={endRow}
+          total={filteredRecords.length}
+          currentPage={currentPage}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          pageSizeOptions={[10, 25, 50, 100]}
+          onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); triggerLoading(); }}
+          onPrev={() => setCurrentPage(Math.max(1, currentPage - 1))}
+          onNext={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+          recordsLabel={t.records}
+          ofLabel={t.of}
+          pageLabel={t.page}
+          showLabel={t.show}
+          rowsLabel={t.rows}
+        />
 
-        <div className="relative overflow-auto max-h-[68vh] rounded-t-xl border border-slate-200 dark:border-neutral-800 table-scrollbar">
+        <div className="relative overflow-auto max-h-[68vh] table-scrollbar">
           {isLoading && (
-            <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-neutral-900/75' : 'bg-white/75'}`}>
+            <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-slate-900/60' : 'bg-white/75'}`}>
               <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
             </div>
           )}
           <table className="w-full text-xs border-separate border-spacing-0 min-w-[1100px]">
             <thead className="text-[11px] font-bold uppercase tracking-wider">
               <tr>
-                <th className="sticky top-0 left-0 z-30 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.no}</th>
-                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colIssuedNo}</th>
-                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colIssuedDate}</th>
-                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colItemNo}</th>
-                <th className="sticky top-0 z-20 px-4 py-3.5 text-left min-w-[260px] bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colItemName}</th>
-                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colCategory}</th>
-                <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colUom}</th>
-                <th className="sticky top-0 z-20 px-4 py-3.5 text-right whitespace-nowrap tabular-nums bg-[#1e4068] text-white dark:bg-neutral-800 dark:text-neutral-100 border-b border-slate-300 dark:border-neutral-700">{t.colQty}</th>
+                <th className="sticky top-0 left-0 z-30 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.no}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colIssuedNo}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colIssuedDate}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colItemNo}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left min-w-[260px] glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colItemName}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colCategory}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colUom}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-right whitespace-nowrap tabular-nums glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colQty}</th>
               </tr>
             </thead>
             <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
@@ -315,8 +296,8 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRe
                 const nameEn = resolveItemName(item, 'EN', rec.itemNo);
                 const nameCn = resolveItemName(item, 'CN', rec.itemNo);
                 return (
-                  <tr key={rec.id} className={`${isDarkMode ? 'hover:bg-neutral-800/50' : 'hover:bg-slate-50'}`}>
-                    <td className={`sticky left-0 z-10 px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono ${isDarkMode ? 'bg-neutral-900' : 'bg-white'}`} style={{ color: 'var(--color-text-secondary)' }}>
+                  <tr key={rec.id} className="hover:bg-white/45 dark:hover:bg-white/[0.07] transition-colors">
+                      <td className="sticky left-0 z-10 px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono bg-transparent" style={{ color: 'var(--color-text-secondary)' }}>
                       {startRow + i}
                     </td>
                     <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono font-semibold" style={{ color: 'var(--color-text-primary)' }}>
@@ -366,8 +347,20 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRe
                 );
               }) : (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center italic" style={{ color: 'var(--color-text-secondary)' }}>
-                    {t.noData}
+                  <td colSpan={8} className="px-4 py-12">
+                    <div className="flex flex-col items-center justify-center gap-2 text-center">
+                      <div className="w-12 h-12 rounded-full bg-slate-100/70 glass-pill border border-slate-200/70 dark:border-white/15 flex items-center justify-center text-slate-400 dark:text-neutral-500">
+                        <SearchX size={22} />
+                      </div>
+                      <span className="text-sm font-medium text-slate-700 dark:text-neutral-200">{t.noData}</span>
+                      <span className="text-xs text-slate-500 dark:text-neutral-400">
+                        {lang === 'ID' ? 'Coba ubah kata kunci atau filter pencarian' : lang === 'CN' ? '请尝试更改关键字或搜索筛选条件' : 'Try changing keywords or search filters'}
+                      </span>
+                      <button onClick={handleResetFilter}
+                              className="glass-btn-secondary mt-2 inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-semibold border border-slate-300 dark:border-neutral-700 transition-colors">
+                        <History size={13} /> {t.reset}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               )}

@@ -53,12 +53,13 @@ export const DashboardSummary: React.FC<DashboardSummaryProps> = ({ lang, theme,
     mroRecords.map(r => masterItems[r.itemNo]?.category).filter((c): c is string => Boolean(c))
   ).size;
 
-  const cardCls = 'rounded-xl p-5 border shadow-sm flex items-center gap-4';
+  const cardCls = 'rounded-xl p-5 border shadow-sm flex items-center gap-4 dark:bg-[#15243d] dark:border-sky-400/25 dark:shadow-[0_8px_24px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.10)]';
+  const cardStyle = isDarkMode ? undefined : { backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)' };
   const iconCls = 'p-3 rounded-lg flex-shrink-0';
 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <div className={cardCls} style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
+      <div className={cardCls} style={cardStyle}>
         <div className={`${iconCls} ${isDarkMode ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'}`}>
           <ClipboardList size={24} />
         </div>
@@ -68,7 +69,7 @@ export const DashboardSummary: React.FC<DashboardSummaryProps> = ({ lang, theme,
         </div>
       </div>
 
-      <div className={cardCls} style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
+      <div className={cardCls} style={cardStyle}>
         <div className={`${iconCls} ${isDarkMode ? 'bg-emerald-500/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600'}`}>
           <Package size={24} />
         </div>
@@ -78,7 +79,7 @@ export const DashboardSummary: React.FC<DashboardSummaryProps> = ({ lang, theme,
         </div>
       </div>
 
-      <div className={cardCls} style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
+      <div className={cardCls} style={cardStyle}>
         <div className={`${iconCls} ${isDarkMode ? 'bg-amber-500/10 text-amber-400' : 'bg-amber-50 text-amber-600'}`}>
           <Boxes size={24} />
         </div>
@@ -88,7 +89,7 @@ export const DashboardSummary: React.FC<DashboardSummaryProps> = ({ lang, theme,
         </div>
       </div>
 
-      <div className={cardCls} style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
+      <div className={cardCls} style={cardStyle}>
         <div className={`${iconCls} ${isDarkMode ? 'bg-purple-500/10 text-purple-400' : 'bg-purple-50 text-purple-600'}`}>
           <Layers size={24} />
         </div>
