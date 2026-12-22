@@ -72,7 +72,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
           {details.length > 0 && (
             <div className={`mt-4 rounded-lg border p-3 space-y-1.5 ${
-              isDarkMode ? 'glass-modal border-white/20' : 'bg-white/60 border-slate-200/80'
+              isDarkMode ? 'bg-[#111e35]/95 border-white/20' : 'bg-white/95 border-slate-200/80'
             }`}>
               {details.map((d, i) => (
                 <div key={i} className="flex items-start justify-between gap-4 text-xs">
@@ -85,7 +85,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         </div>
 
         <div className={`flex items-center justify-end gap-2 px-6 py-4 border-t ${
-          isDarkMode ? 'border-white/10 bg-white/[0.06]' : 'border-slate-200/60 bg-white/50'
+          isDarkMode ? 'border-white/10 bg-[#111e35]/95' : 'border-slate-200/60 bg-white/95'
         }`}>
           <button type="button" onClick={onCancel}
                   className="px-4 py-2 rounded-lg text-xs font-bold border transition-colors bg-white/70 hover:bg-slate-100/90 text-slate-700 border-slate-300/70 glass-pill text-slate-100">

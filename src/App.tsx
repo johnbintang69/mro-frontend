@@ -1579,7 +1579,7 @@ export default function App() {
                   onChange={e => { setItemQuery(e.target.value); setShowItemList(true); }}
                   onFocus={() => setShowItemList(true)}
                   placeholder={t.searchItemPlaceholder}
-                  className="w-full rounded-lg pl-8 pr-8 py-2 border text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 hover:border-slate-400/80 dark:hover:border-white/30 transition-colors bg-white/60 dark:bg-white/[0.09] border-slate-300/70 dark:border-white/15"
+                  className="w-full rounded-lg pl-8 pr-8 py-2 border text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 hover:border-slate-400/80 dark:hover:border-white/30 transition-colors bg-white/95 dark:bg-[#111e35] border-slate-300/70 dark:border-white/15"
                   style={{ borderColor: 'var(--color-primary)', color: 'var(--color-text-primary)' }}
                 />
                 {selectedItem && (
@@ -1622,7 +1622,7 @@ export default function App() {
 
           {/* Master Item Info Box */}
           {currentMasterItem && (
-            <div className={`rounded-lg p-3 mb-4 grid grid-cols-3 gap-4 text-[10px] border ${isDarkMode ? 'bg-white/[0.06] border-white/15' : 'bg-white border-slate-200'}`}>
+            <div className={`rounded-lg p-3 mb-4 grid grid-cols-3 gap-4 text-[10px] border ${isDarkMode ? 'bg-white/[0.95] border-white/15' : 'bg-white border-slate-200'}`}>
               <div>
                 <div className="font-bold uppercase text-[9px] text-slate-600 dark:text-neutral-400">{t.itemCategory}</div>
                 <div className="flex flex-col leading-tight mt-0.5">
@@ -1661,7 +1661,7 @@ export default function App() {
 
           <div className="mb-4">
             <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.issuedListItems}</label>
-            <div className="relative overflow-auto max-h-[68vh] rounded-t-xl border border-slate-200 dark:border-neutral-800 table-scrollbar">
+            <div className="relative overflow-auto max-h-[68vh] rounded-t-xl border border-slate-200 dark:border-neutral-800 table-scrollbar bg-white/95 dark:bg-[#111e35]/95 backdrop-blur-xl">
         {isLoading && (
             <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-slate-900/70' : 'bg-white/75'}`}>
               <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
@@ -1774,7 +1774,7 @@ export default function App() {
 
           </div>
           <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-slate-200/60 dark:border-white/10 bg-transparent">
-            <button type="button" onClick={() => setIsAddModalOpen(false)} className="px-4 py-2 rounded-lg border text-xs font-bold transition-colors bg-white/70 hover:bg-slate-100/90 text-slate-700 border-slate-300/70 dark:bg-white/[0.12] dark:hover:bg-white/[0.20] dark:text-slate-100 dark:border-white/25">{t.btnCancel}</button>
+            <button type="button" onClick={() => setIsAddModalOpen(false)} className="px-4 py-2 rounded-lg border text-xs font-bold transition-colors bg-white/95 hover:bg-slate-100 text-slate-700 border-slate-300/70 dark:bg-white/[0.12] dark:hover:bg-white/[0.20] dark:text-slate-100 dark:border-white/25">{t.btnCancel}</button>
             <button type="button" disabled={addSaveBlocked} onClick={handleSaveMro} className="px-4 py-2 rounded-lg text-white text-xs font-bold transition-colors bg-sky-600 hover:bg-sky-700 disabled:opacity-50 disabled:cursor-not-allowed">{t.btnSave}</button>
           </div>
         </div>
@@ -1908,12 +1908,12 @@ export default function App() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.editStoreLoc}</label>
-                <input type="text" value={editStoreLoc} onChange={e => setEditStoreLoc(e.target.value)} className="w-full rounded-lg px-3 py-2 border text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 hover:border-slate-400/80 dark:hover:border-white/30 transition-colors bg-white/60 dark:bg-white/[0.09] border-slate-300/70 dark:border-white/15"
+                <input type="text" value={editStoreLoc} onChange={e => setEditStoreLoc(e.target.value)} className="w-full rounded-lg px-3 py-2 border text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 hover:border-slate-400/80 dark:hover:border-white/30 transition-colors bg-white/95 dark:bg-[#111e35] border-slate-300/70 dark:border-white/15"
                        style={{ color: 'var(--color-text-primary)' }} />
               </div>
               <div>
                 <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.editQty}</label>
-                <input type="number" min="1" value={editQty} onChange={e => setEditQty(Number(e.target.value))} className="w-full rounded-lg px-3 py-2 border text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 hover:border-slate-400/80 dark:hover:border-white/30 transition-colors bg-white/60 dark:bg-white/[0.09] border-slate-300/70 dark:border-white/15"
+                <input type="number" min="1" value={editQty} onChange={e => setEditQty(Number(e.target.value))} className="w-full rounded-lg px-3 py-2 border text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 hover:border-slate-400/80 dark:hover:border-white/30 transition-colors bg-white/95 dark:bg-[#111e35] border-slate-300/70 dark:border-white/15"
                        style={{ color: 'var(--color-text-primary)' }} />
               </div>
             </div>
@@ -1933,7 +1933,7 @@ export default function App() {
           </div>
 
           <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-slate-200/60 dark:border-white/10 bg-transparent">
-            <button onClick={() => setIsEditModalOpen(false)} className="px-4 py-2 rounded-lg border text-xs font-bold transition-colors bg-white/70 hover:bg-slate-100/90 text-slate-700 border-slate-300/70 dark:bg-white/[0.12] dark:hover:bg-white/[0.20] dark:text-slate-100 dark:border-white/25">{t.btnCancel}</button>
+            <button onClick={() => setIsEditModalOpen(false)} className="px-4 py-2 rounded-lg border text-xs font-bold transition-colors bg-white/95 hover:bg-slate-100 text-slate-700 border-slate-300/70 dark:bg-white/[0.12] dark:hover:bg-white/[0.20] dark:text-slate-100 dark:border-white/25">{t.btnCancel}</button>
             <button disabled={editQtyInvalid || !editStoreLoc.trim()} onClick={handleUpdateMro} className="px-4 py-2 rounded-lg text-white text-xs font-bold transition-colors bg-sky-600 hover:bg-sky-700 disabled:opacity-50 disabled:cursor-not-allowed">{t.btnUpdate}</button>
           </div>
         </div>
