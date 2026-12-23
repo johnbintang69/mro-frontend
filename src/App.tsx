@@ -33,7 +33,8 @@ import { PublicCatalog } from './modals/PublicCatalog';
 import { WasteScrapManagement } from './components/WasteScrapManagement';
 import { PaginationToolbar } from './components/PaginationToolbar';
 import { ItemMasterManagement } from './components/ItemMasterManagement';
-import { UserManagement } from './components/UserManagement';
+// User Management dipindahkan ke iWeb (dikelola langsung di iWeb) — komponen & tab dinonaktifkan di frontend.
+// import { UserManagement } from './components/UserManagement';
 import { ITEM_CATEGORY_LABELS } from './data/itemCategoryReference';
 
 import {
@@ -78,7 +79,7 @@ const readSession = (): AppSession | null => {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<AppSession>;
     if (typeof parsed?.isLoggedIn !== 'boolean') return null;
-    const tab: AppTab = (['mro', 'waste', 'master', 'users'] as AppTab[]).includes(parsed.activeTab as AppTab)
+    const tab: AppTab = (['mro', 'waste', 'master'] as AppTab[]).includes(parsed.activeTab as AppTab)
       ? (parsed.activeTab as AppTab)
       : 'mro';
     return {
@@ -693,7 +694,8 @@ export default function App() {
     const accessMap: Record<string, string[]> = {
       waste: ['GA', 'EHS', 'ADMIN ONLY'],
       master: ['PMC', 'PMC-CELL', 'PMC-MODULE', 'ADMIN ONLY'],
-      users: ['IT', 'ADMIN ONLY'],
+      // User Management dinonaktifkan (dikelola di iWeb) — arahkan semua role ke 'mro'.
+      users: [],
     };
     const allowed = accessMap[activeTab];
     if (allowed && !allowed.includes(activeDept)) {
@@ -1268,6 +1270,7 @@ export default function App() {
                   {t.tabItemMaster}
                 </button>
               )}
+              {/* User Management dinonaktifkan di frontend — dikelola langsung di iWeb.
               {(activeDept === 'IT' || activeDept === 'ADMIN ONLY') && (
                 <button
                   onClick={() => setActiveTab('users')}
@@ -1276,6 +1279,7 @@ export default function App() {
                   {t.tabUserManagement}
                 </button>
               )}
+              */}
             </div>
           </div>
         )}
@@ -1536,7 +1540,8 @@ export default function App() {
         ) : activeTab === 'master' ? (
           <ItemMasterManagement lang={lang} theme={theme} currentDept={activeDept} />
         ) : (
-          <UserManagement lang={lang} theme={theme} currentDept={activeDept} />
+          /* User Management dinonaktifkan di frontend — dikelola langsung di iWeb. */
+          null
         )}
       </div>
 
