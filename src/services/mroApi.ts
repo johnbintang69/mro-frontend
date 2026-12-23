@@ -443,7 +443,7 @@ export const mroApi = {
    * Method: POST, URL: `${API_BASE_URL}/api/tx`
    * Body: { "tx_code": 1, "data": { "q": "<keyword>" } }
    */
-  async searchPublicCatalog(keyword: string): Promise<any[]> {
+  async searchPublicCatalog(keyword: string, signal?: AbortSignal): Promise<any[]> {
     // Normalize base so `${base}/api/tx` never becomes `/api/api/tx` when
     // VITE_API_BASE_URL is configured as ".../api" or "/api".
     const base = API_BASE_URL.replace(/\/api\/?$/i, '');
@@ -453,6 +453,7 @@ export const mroApi = {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ tx_code: 1, data: { q: keyword } }),
+          signal,
         });
         if (!res.ok) throw new Error(`API Error: ${res.status}`);
         const json = await res.json();
