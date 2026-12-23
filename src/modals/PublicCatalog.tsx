@@ -232,11 +232,8 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme }) => 
       <div className="glass-surface rounded-2xl overflow-hidden relative z-10" style={{ borderColor: 'var(--color-border)' }}>
         {/* Loading overlay */}
         {isLoading && (
-          <div className="absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[2px] bg-white/70 dark:bg-slate-900/70">
-            <div className="flex flex-col items-center gap-3 p-6 rounded-xl glass-surface border shadow-lg">
-              <div className="w-8 h-8 rounded-full border-2 border-blue-600 border-t-transparent animate-spin"></div>
-              <span className="text-xs font-semibold text-slate-700 dark:text-neutral-200">{t.loading}</span>
-            </div>
+          <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-slate-900/70' : 'bg-white/75'}`}>
+            <SquareLoader label={t.loading} />
           </div>
         )}
 
