@@ -320,7 +320,7 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme }) => 
                         [EN] {item.nameEN || item.nameID || item.code}
                       </div>
                       <div className="text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>
-                        [CN] {item.nameCN || '— [CN] belum diisi —'}
+                        [CN] {item.nameCN || (lang === 'CN' ? '— [CN] 未填写 —' : lang === 'EN' ? '— [CN] not filled —' : '— [CN] belum diisi —')}
                       </div>
                     </td>
                     <td className="px-4 py-3.5 text-center align-middle font-mono font-semibold" style={{ color: 'var(--color-text-secondary)' }}>

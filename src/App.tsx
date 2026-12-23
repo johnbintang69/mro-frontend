@@ -109,8 +109,8 @@ const getCategoryOptions = (items: Record<string, any>): { value: string; label:
     if (!items) return options;
     Object.values(items).forEach((item: any) => {
       const code = typeof item?.category === 'string' ? item.category.trim() : '';
-      // Jangan masukkan kategori kosong / placeholder "— [Category] belum diisi —"
-      if (!code || code.includes('belum diisi') || seen.has(code)) return;
+      // Jangan masukkan kategori kosong / placeholder
+      if (!code || code.includes('belum diisi') || code.includes('not filled') || code.includes('未填写') || seen.has(code)) return;
       seen.add(code);
       const def = ITEM_CATEGORY_LABELS[code];
       // value tetap kode asli agar logika filtering tidak berubah
@@ -634,7 +634,7 @@ export default function App() {
     fetchData();
 
     const timer = setInterval(() => {
-      setJumpserverTime(prev => new Date(prev.getTime() + 1000));
+      setJumpserverTime(new Date());
     }, 1000);
     return () => clearInterval(timer);
   }, []);
@@ -1473,7 +1473,7 @@ export default function App() {
                             [EN] {item?.nameEN || item?.nameID || rec.itemNo}
                           </div>
                           <div className="text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>
-                            [CN] {item?.nameCN || '— [CN] belum diisi —'}
+                            [CN] {item?.nameCN || (lang === 'CN' ? '— [CN] 未填写 —' : lang === 'EN' ? '— [CN] not filled —' : '— [CN] belum diisi —')}
                           </div>
                         </div>
                       </td>
@@ -1616,7 +1616,7 @@ export default function App() {
                         [EN] {item?.nameEN || item?.nameID || code}
                       </div>
                       <div className="text-[9px] leading-snug text-slate-500 dark:text-slate-300">
-                        [CN] {item?.nameCN || '— [CN] belum diisi —'}
+                        [CN] {item?.nameCN || (lang === 'CN' ? '— [CN] 未填写 —' : lang === 'EN' ? '— [CN] not filled —' : '— [CN] belum diisi —')}
                       </div>
                     </button>
                   ))}

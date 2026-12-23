@@ -337,7 +337,7 @@ export const WasteScrapManagement: React.FC<WasteScrapManagementProps> = ({ lang
                     <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono font-bold text-blue-600 dark:text-blue-400">{rec.itemNo}</td>
                     <td className="px-4 py-3.5 min-w-[260px] align-middle">
                       <div className="font-medium leading-snug">{`[EN] ${item?.nameEN || item?.nameID || rec.itemNo}`}</div>
-                      <div className="text-[10px] text-neutral-400 leading-snug">[CN] {item?.nameCN || '— [CN] belum diisi —'}</div>
+                      <div className="text-[10px] text-neutral-400 leading-snug">[CN] {item?.nameCN || (lang === 'CN' ? '— [CN] 未填写 —' : lang === 'EN' ? '— [CN] not filled —' : '— [CN] belum diisi —')}</div>
                     </td>
                     <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle">
                       <span className={`px-2 py-0.5 rounded text-[9px] font-bold border ${

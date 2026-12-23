@@ -82,7 +82,7 @@ const masterItemsRaw = masterItemsRawData as any[];
 function mapRawToMasterItem(raw: any): MasterItem {
   const itemNo = raw.item_no || raw.itemNo || raw.code || '';
   // Prefer PMC-verified item_category for display, fall back to erp_category.
-  const category = raw.item_category || raw.erp_category || '— [Category] belum diisi —';
+  const category = raw.item_category || raw.erp_category || '';
   // [EN] must come from en_desc only — never fall back to CN/mandarin text.
   const nameEN = raw.en_desc ?? raw.nameEN ?? raw.descriptionEN ?? '';
   const nameCN = raw.cn_desc ?? raw.nameCN ?? raw.descriptionCN ?? '';
@@ -168,18 +168,18 @@ export function isMasterItemComplete(item: MasterItem | null | undefined): boole
   const cnUom = String(item.cn_uom ?? '').trim();
   const erpCat = String(item.erp_category ?? '').trim();
 
-  const containsBelum = (v: string) => v.includes('belum diisi');
+  const isPlaceholder = (v: string) => v.includes('belum diisi') || v.includes('not filled') || v.includes('未填写');
 
-  // en_desc not empty and not containing "belum diisi"
-  if (enDesc === '' || containsBelum(enDesc)) return false;
+  // en_desc not empty (and not a leftover placeholder from legacy cache)
+  if (enDesc === '' || isPlaceholder(enDesc)) return false;
 
-  // item_category not empty and not containing "belum diisi"
-  if (category === '' || containsBelum(category)) return false;
+  // item_category not empty
+  if (category === '' || isPlaceholder(category)) return false;
 
   // en_uom / cn_uom not empty
   if (enUom === '' && cnUom === '') return false;
 
-  // erp_category not empty and not "—"
+  // erp_category not empty and not "--"
   if (erpCat === '' || erpCat === '—') return false;
 
   return true;
@@ -246,9 +246,9 @@ export function getAvailableQty(
 
 export function resolveItemName(item: MasterItem | undefined | null, lang: string, itemNo?: string): string {
   if (!item) return itemNo || 'UNKNOWN';
-  if (lang === 'CN') return item.nameCN || '— [CN] belum diisi —';
+  if (lang === 'CN') return item.nameCN || '— [CN] 未填写 —';
   if (lang === 'ID') return item.nameID || item.nameEN || '— [EN] belum diisi —';
-  return item.nameEN || '— [EN] belum diisi —';
+  return item.nameEN || '— [EN] not filled —';
 }
 
 export const RECORDS_KEY = 'mro-records-v23';
@@ -444,9 +444,12 @@ export const mroApi = {
    * Body: { "tx_code": 1, "data": { "q": "<keyword>" } }
    */
   async searchPublicCatalog(keyword: string): Promise<any[]> {
+    // Normalize base so `${base}/api/tx` never becomes `/api/api/tx` when
+    // VITE_API_BASE_URL is configured as ".../api" or "/api".
+    const base = API_BASE_URL.replace(/\/api\/?$/i, '');
     if (!USE_MOCK) {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/tx`, {
+        const res = await fetch(`${base}/api/tx`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ tx_code: 1, data: { q: keyword } }),
@@ -515,7 +518,7 @@ export function enrichRecordWithMaster(
 
   const nameEN = (master.nameEN && master.nameEN.trim()) ? master.nameEN : '';
   const nameCN = (master.nameCN && master.nameCN.trim()) ? master.nameCN : '';
-  const category = (master.category && master.category.trim()) ? master.category : '— [Category] belum diisi —';
+  const category = (master.category && master.category.trim()) ? master.category : '';
   const uom = master.uom || (master as any).en_uom || (master as any).cn_uom || record.uom || 'PCS';
 
   return {

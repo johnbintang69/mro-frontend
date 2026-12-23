@@ -38,6 +38,12 @@ const STORAGE_KEY = 'mro-master-items-v13';
 /* MRO + full 15 ERP category scope (per spec) */
 const MRO_ERP_CATS = new Set(ERP_CATEGORIES);
 
+const UNASSIGNED_LABELS = {
+  ID: { enDesc: '— [EN] belum diisi —', category: '— [Category] belum diisi —', cnDesc: '— [CN] belum diisi —' },
+  EN: { enDesc: '— [EN] not filled —', category: '— [Category] not filled —', cnDesc: '— [CN] not filled —' },
+  CN: { enDesc: '— [EN] 未填写 —', category: '— [Category] 未填写 —', cnDesc: '— [CN] 未填写 —' },
+};
+
 /* Seed rows validated against the new schema — empty category is ALLOWED (test case) */
 const SEED: MasterItemRow[] = (MASTER_SEED as MasterItemRow[]).filter(
   r => r && typeof r.id === 'number' && typeof r.en_desc === 'string'
@@ -428,7 +434,7 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
                   <td className="px-3 py-3.5 text-left min-w-[300px] align-middle">
                     <div>
                       <span className={r.en_desc ? 'font-semibold block' : 'text-red-500 font-semibold italic block'}>
-                        {r.en_desc || '— [EN] belum diisi —'}
+                        {r.en_desc || UNASSIGNED_LABELS[lang].enDesc}
                       </span>
                       <span className={`block text-[10px] ${r.cn_desc ? 'opacity-80' : 'opacity-40'}`}>
                         {r.cn_desc || '—'}
@@ -454,7 +460,7 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
                         <span className="text-[10px] opacity-70">{cat.CN}</span>
                       </span>
                     ) : (
-                      <span className="text-red-500 font-medium">— [Category] belum diisi —</span>
+                      <span className="text-red-500 font-medium">{UNASSIGNED_LABELS[lang].category}</span>
                     )}
                   </td>
                   <td className="px-3 py-3.5 text-left whitespace-nowrap align-middle">
