@@ -114,8 +114,7 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme }) => 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchResults, setSearchResults] = useState<CatalogRow[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [cancelled, setCancelled] = useState(false);
+  const abortRef = React.useRef<AbortController | null>(null);
 
   const t = LABELS[lang];
 
@@ -127,33 +126,46 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme }) => 
 
   const isActiveQuery = debouncedKeyword !== '' || lotFilter;
 
-  /* ---------- Fetch via mroApi (real backend / mock fallback) ---------- */
-  useEffect(() => {
-    if (!isActiveQuery) {
-      setSearchResults([]);
+  /* ---------- Fetch via mroApi (real backend / mock fallback) with AbortController ---------- */
+    useEffect(() => {
+      if (!isActiveQuery) {
+        setSearchResults([]);
+        setError(null);
+        return;
+      }
+
+      // Abort any in-flight request
+      if (abortRef.current) {
+        abortRef.current.abort();
+      }
+      abortRef.current = new AbortController();
+
+      setIsLoading(true);
       setError(null);
-      return;
-    }
-    setCancelled(false);
-    setIsSearching(true);
-    setError(null);
-    mroApi.searchPublicCatalog(debouncedKeyword)
-      .then((list) => {
-        if (!cancelled) setSearchResults(list);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(String(err?.message || err || 'ERROR'));
-          setSearchResults([]);
+
+      mroApi.searchPublicCatalog(debouncedKeyword, abortRef.current.signal)
+        .then((list) => {
+          setSearchResults(list || []);
+        })
+        .catch((err) => {
+          if (err.name !== 'AbortError') {
+            setError(String(err?.message || err || 'ERROR'));
+            setSearchResults([]);
+          }
+        })
+        .finally(() => {
+          setIsLoading(false);
+          abortRef.current = null;
+        });
+
+      return () => {
+        if (abortRef.current) {
+          abortRef.current.abort();
+          abortRef.current = null;
         }
-      })
-      .finally(() => {
-        if (!cancelled) setIsSearching(false);
-      });
-    return () => {
-      setCancelled(true);
-    };
-  }, [debouncedKeyword, lotFilter, isActiveQuery]);
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [debouncedKeyword, lotFilter, isActiveQuery]);
 
   const filteredItems = useMemo(() => {
     if (!isActiveQuery) return [];
@@ -218,6 +230,16 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme }) => 
 
       {/* Table Card — Toolbar Pagination + Tabel dalam 1 container glass */}
       <div className="glass-surface rounded-2xl overflow-hidden relative z-10" style={{ borderColor: 'var(--color-border)' }}>
+        {/* Loading overlay */}
+        {isLoading && (
+          <div className="absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[2px] bg-white/70 dark:bg-slate-900/70">
+            <div className="flex flex-col items-center gap-3 p-6 rounded-xl glass-surface border shadow-lg">
+              <div className="w-8 h-8 rounded-full border-2 border-blue-600 border-t-transparent animate-spin"></div>
+              <span className="text-xs font-semibold text-slate-700 dark:text-neutral-200">{t.loading}</span>
+            </div>
+          </div>
+        )}
+
         {/* Pagination Bar (Top) */}
         <PaginationToolbar
           startRow={startRow}
@@ -238,11 +260,6 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme }) => 
         />
 
         <div className="relative overflow-auto max-h-[68vh] table-scrollbar">
-          {isLoading && (
-            <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-slate-900/60' : 'bg-white/75'}`}>
-              <SquareLoader label={t.loading} />
-            </div>
-          )}
           <table className="w-full text-xs border-separate border-spacing-0 min-w-[900px]">
             <thead className="text-[11px] font-bold uppercase tracking-wider">
               <tr>
