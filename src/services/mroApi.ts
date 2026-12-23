@@ -74,6 +74,7 @@ export interface MroRecord {
 }
 
 import masterItemsRawData from '../data/masterItemsDummy.json';
+import { USE_MOCK, API_BASE_URL } from './env';
 
 const masterItemsRaw = masterItemsRawData as any[];
 
@@ -435,6 +436,64 @@ export const mroApi = {
       window.dispatchEvent(new CustomEvent('mro-records-updated'));
     }
     return next;
+  },
+
+  /**
+   * Guest View Item Search integration.
+   * Method: POST, URL: `${API_BASE_URL}/api/tx`
+   * Body: { "tx_code": 1, "data": { "q": "<keyword>" } }
+   */
+  async searchPublicCatalog(keyword: string): Promise<any[]> {
+    if (!USE_MOCK) {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/tx`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tx_code: 1, data: { q: keyword } }),
+        });
+        if (!res.ok) throw new Error(`API Error: ${res.status}`);
+        const json = await res.json();
+        // Backend pattern: { success, data, error }
+        const rawList = json.data || json.result || json || [];
+        if (Array.isArray(rawList)) {
+          return rawList.map((raw: any) => ({
+            code: raw.material_no || raw.item_no || raw.itemNo || raw.code || '',
+            itemNo: raw.material_no || raw.item_no || raw.itemNo || raw.code || '',
+            nameEN: raw.item_desc || raw.nameEN || raw.descriptionEN || '',
+            nameCN: raw.item_desc_src || raw.nameCN || raw.descriptionCN || '',
+            nameID: raw.item_desc || raw.nameID || raw.descriptionID || '',
+            uom: raw.base_unit || raw.base_unit_src || raw.uom || 'PCS',
+            cn_uom: raw.base_unit_src || raw.cn_uom,
+            en_uom: raw.base_unit || raw.en_uom,
+            lotControlled: raw.lot_control === 1 || raw.lot_control === true || raw.lot_controlled === true,
+          }));
+        }
+      } catch (err) {
+        console.error('MRO API (Public Search) Error:', err);
+        throw err; // Let PublicCatalog handle the trilingual error message
+      }
+    }
+    // Fallback: local mock search across current stored master items
+    const master = this.getMasterItems();
+    const q = (keyword || '').trim().toLowerCase();
+    return Object.entries(master)
+      .filter(([code, item]) => {
+        if (!q) return true;
+        const nameEn = (item.nameEN || '').toLowerCase();
+        const nameCn = (item.nameCN || '').toLowerCase();
+        return code.toLowerCase().includes(q) || nameEn.includes(q) || nameCn.includes(q);
+      })
+      .map(([code, item]) => ({
+        code,
+        itemNo: code,
+        nameEN: item.nameEN,
+        nameCN: item.nameCN,
+        nameID: item.nameID,
+        uom: item.uom,
+        cn_uom: item.cn_uom,
+        en_uom: item.en_uom,
+        lotControlled: item.lotControlled,
+      }));
   },
 };
 

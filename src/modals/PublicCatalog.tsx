@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { History, SearchX } from 'lucide-react';
+import { History, SearchX, AlertTriangle } from 'lucide-react';
 import { PaginationToolbar } from '../components/PaginationToolbar';
 import { SquareLoader } from '../components/SquareLoader';
 import { mroApi } from '../services/mroApi';
@@ -10,138 +10,155 @@ interface PublicCatalogProps {
   mroRecords: import('../services/mroApi').MroRecord[];
 }
 
-type LotFilter = boolean;
+/** Row shape returned by mroApi.searchPublicCatalog (mock + real mapped identically). */
+interface CatalogRow {
+  code: string;
+  itemNo: string;
+  nameEN: string;
+  nameCN: string;
+  nameID: string;
+  uom: string;
+  cn_uom?: string;
+  en_uom?: string;
+  lotControlled: boolean;
+}
 
 const LABELS = {
   ID: {
-      title: 'Daftar Master Item MRO',
-      subtitle: 'Tampilan publik (read-only) master data item MRO',
-      itemNo: 'Material No / Item No',
-      itemNoPh: 'Cari material no, nama EN, atau nama CN...',
-      colNo: 'No',
-      colItemNo: 'Item No',
-      colDescription: 'Description (CN / EN)',
-      colUom: 'Unit of Measure',
-      colLotControl: 'LOT Control',
-      reset: 'Reset',
-      lotOn: 'LOT Control: AKTIF',
-      lotOff: 'LOT Control: SEMUA',
-      show: 'Tampilkan',
-      rows: 'Baris',
-      page: 'Halaman',
-      of: 'dari',
-      records: 'Menampilkan',
-      noData: 'Belum ada pencarian.',
-      noDataHint: 'Ketik kata kunci di atas atau pilih LOT Control untuk mencari item.',
-      noResults: 'Item tidak ditemukan.',
-      noResultsHint: 'Coba ubah kata kunci atau toggle LOT Control.',
-    },
-    EN: {
-      title: 'MRO Master Item Catalog',
-      subtitle: 'Public read-only view of MRO master items',
-      itemNo: 'Material No / Item No',
-      itemNoPh: 'Search material no, EN name, or CN name...',
-      colNo: 'No',
-      colItemNo: 'Item No',
-      colDescription: 'Description (CN / EN)',
-      colUom: 'Unit of Measure',
-      colLotControl: 'LOT Control',
-      reset: 'Reset',
-      lotOn: 'LOT Control: ON',
-      lotOff: 'LOT Control: ALL',
-      show: 'Show',
-      rows: 'Rows',
-      page: 'Page',
-      of: 'of',
-      records: 'Showing',
-      noData: 'No search yet.',
-      noDataHint: 'Type a keyword above or select LOT Control to look up items.',
-      noResults: 'Item not found.',
-      noResultsHint: 'Try changing the keyword or LOT Control toggle.',
-    },
-    CN: {
-      title: 'MRO 物料主数据目录',
-      subtitle: 'MRO 物料主数据公开只读视图',
-      itemNo: '物料编号 / Item No',
-      itemNoPh: '搜索物料编号、英文名或中文名...',
-      colNo: '序号',
-      colItemNo: '物料编号',
-      colDescription: '描述 (中文 / 英文)',
-      colUom: '单位',
-      colLotControl: '批次控制',
-      reset: '重置',
-      lotOn: '批次管理: ON',
-      lotOff: '批次管理: 全部',
-      show: '显示',
-      rows: '行',
-      page: '页',
-      of: '共',
-      records: '显示',
-      noData: '尚未搜索。',
-      noDataHint: '请在上方输入关键词或选择批次管理以查询物料。',
-      noResults: '未找到物料。',
-      noResultsHint: '请尝试更改关键词或批次管理筛选。',
-    },
-  } as const;
+    title: 'Daftar Master Item MRO',
+    subtitle: 'Tampilan publik (read-only) master data item MRO',
+    itemNo: 'Material No / Item No',
+    itemNoPh: 'Cari material no, nama EN, atau nama CN...',
+    colNo: 'No',
+    colItemNo: 'Item No',
+    colDescription: 'Description (CN / EN)',
+    colUom: 'Unit of Measure',
+    colLotControl: 'LOT Control',
+    reset: 'Reset',
+    lotOn: 'LOT Control: YES',
+    lotOff: 'LOT Control: SEMUA',
+    show: 'Tampilkan',
+    rows: 'Baris',
+    page: 'Halaman',
+    of: 'dari',
+    records: 'Menampilkan',
+    noData: 'Belum ada pencarian.',
+    noDataHint: 'Ketik kata kunci di atas atau pilih LOT Control untuk mencari item.',
+    noResults: 'Item tidak ditemukan.',
+    noResultsHint: 'Coba ubah kata kunci atau toggle LOT Control.',
+    errTitle: 'Gagal mengambil data.',
+    errHint: 'Periksa koneksi ke server MRO lalu coba lagi.',
+    loading: 'Memuat data...',
+  },
+  EN: {
+    title: 'MRO Master Item Catalog',
+    subtitle: 'Public read-only view of MRO master items',
+    itemNo: 'Material No / Item No',
+    itemNoPh: 'Search material no, EN name, or CN name...',
+    colNo: 'No',
+    colItemNo: 'Item No',
+    colDescription: 'Description (CN / EN)',
+    colUom: 'Unit of Measure',
+    colLotControl: 'LOT Control',
+    reset: 'Reset',
+    lotOn: 'LOT Control: YES',
+    lotOff: 'LOT Control: ALL',
+    show: 'Show',
+    rows: 'Rows',
+    page: 'Page',
+    of: 'of',
+    records: 'Showing',
+    noData: 'No search yet.',
+    noDataHint: 'Type a keyword above or select LOT Control to look up items.',
+    noResults: 'Item not found.',
+    noResultsHint: 'Try changing the keyword or LOT Control toggle.',
+    errTitle: 'Failed to load data.',
+    errHint: 'Check the connection to the MRO server and try again.',
+    loading: 'Loading data...',
+  },
+  CN: {
+    title: 'MRO 物料主数据目录',
+    subtitle: 'MRO 物料主数据公开只读视图',
+    itemNo: '物料编号 / Item No',
+    itemNoPh: '搜索物料编号、英文名或中文名...',
+    colNo: '序号',
+    colItemNo: '物料编号',
+    colDescription: '描述 (中文 / 英文)',
+    colUom: '单位',
+    colLotControl: '批次控制',
+    reset: '重置',
+    lotOn: '批次管理: YES',
+    lotOff: '批次管理: 全部',
+    show: '显示',
+    rows: '行',
+    page: '页',
+    of: '共',
+    records: '显示',
+    noData: '尚未搜索。',
+    noDataHint: '请在上方输入关键词或选择批次管理以查询物料。',
+    noResults: '未找到物料。',
+    noResultsHint: '请尝试更改关键词或批次管理筛选。',
+    errTitle: '数据加载失败。',
+    errHint: '请检查与 MRO 服务器的连接后重试。',
+    loading: '加载数据中...',
+  },
+} as const;
 
-export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRecords }) => {
+export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme }) => {
   const isDarkMode = theme === 'dark';
   const [pageSize, setPageSize] = useState(25);
   const [currentPage, setCurrentPage] = useState(1);
   const [keyword, setKeyword] = useState('');
+  const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const [lotFilter, setLotFilter] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [masterItems, setMasterItems] = useState<Record<string, any>>(() => mroApi.getMasterItems());
-  const [localRecords, setLocalRecords] = useState(mroRecords);
-
-  useEffect(() => { setLocalRecords(mroRecords); }, [mroRecords]);
-
-  useEffect(() => {
-    const refresh = () => {
-      const latest = mroApi.getMasterItems();
-      setMasterItems(latest);
-      setLocalRecords(prev => prev.map(r => mroApi && typeof (mroApi as any).enrichRecordWithMaster === 'function'
-        ? (mroApi as any).enrichRecordWithMaster(r, latest)
-        : r));
-      mroApi.listRecords().then(recs => setLocalRecords(recs)).catch(() => {});
-    };
-    const onStorage = (e: StorageEvent) => { if (e.key === 'mro-master-items-v13') refresh(); };
-    window.addEventListener('mro-master-updated', refresh);
-    window.addEventListener('mro-master-items-updated', refresh);
-    window.addEventListener('storage', onStorage);
-    return () => {
-      window.removeEventListener('mro-master-updated', refresh);
-      window.removeEventListener('mro-master-items-updated', refresh);
-      window.removeEventListener('storage', onStorage);
-    };
-  }, []);
+  const [error, setError] = useState<string | null>(null);
+  const [searchResults, setSearchResults] = useState<CatalogRow[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
 
   const t = LABELS[lang];
 
-  const triggerLoading = () => {
-    setIsLoading(true);
-    setTimeout(() => setIsLoading(false), 350);
-  };
+  /* ---------- Debounce keyword 300ms ---------- */
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedKeyword(keyword.trim()), 300);
+    return () => clearTimeout(id);
+  }, [keyword]);
 
-  const isActiveQuery = keyword.trim() !== '' || lotFilter;
+  const isActiveQuery = debouncedKeyword !== '' || lotFilter;
 
-  // Live filter: keyword matches Item No / EN / CN description AND LOT Control toggle (AND logic)
+  /* ---------- Fetch via mroApi (real backend / mock fallback) ---------- */
+  useEffect(() => {
+    if (!isActiveQuery) {
+      setSearchResults([]);
+      setError(null);
+      return;
+    }
+    setCancelled(false);
+    setIsSearching(true);
+    setError(null);
+    mroApi.searchPublicCatalog(debouncedKeyword)
+      .then((list) => {
+        if (!cancelled) setSearchResults(list);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(String(err?.message || err || 'ERROR'));
+          setSearchResults([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsSearching(false);
+      });
+    return () => {
+      setCancelled(true);
+    };
+  }, [debouncedKeyword, lotFilter, isActiveQuery]);
+
   const filteredItems = useMemo(() => {
     if (!isActiveQuery) return [];
-    const q = keyword.trim().toLowerCase();
-    return Object.entries(masterItems)
-      .filter(([code, item]) => {
-        const keywordOk = !q
-          || code.toLowerCase().includes(q)
-          || (item.itemNo || '').toLowerCase().includes(q)
-          || (item.nameEN || item.nameID || '').toLowerCase().includes(q)
-          || (item.nameCN || '').toLowerCase().includes(q);
-        const lotControlled = item.lotControlled === true || item.lotControl === true;
-        const lotOk = !lotFilter || lotControlled;
-        return keywordOk && lotOk;
-      })
-      .map(([code, item]) => ({ code, item }));
-  }, [masterItems, keyword, lotFilter, isActiveQuery]);
+    return searchResults.filter(item => !lotFilter || item.lotControlled);
+  }, [searchResults, lotFilter, isActiveQuery]);
 
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
   const startRow = filteredItems.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
@@ -150,9 +167,10 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRe
 
   const handleReset = () => {
     setKeyword('');
+    setDebouncedKeyword('');
     setLotFilter(false);
     setCurrentPage(1);
-    triggerLoading();
+    setError(null);
   };
 
   return (
@@ -209,7 +227,7 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRe
           totalPages={totalPages}
           pageSize={pageSize}
           pageSizeOptions={[10, 25, 50, 100]}
-          onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); triggerLoading(); }}
+          onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }}
           onPrev={() => setCurrentPage(Math.max(1, currentPage - 1))}
           onNext={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
           recordsLabel={t.records}
@@ -222,7 +240,7 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRe
         <div className="relative overflow-auto max-h-[68vh] table-scrollbar">
           {isLoading && (
             <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-slate-900/60' : 'bg-white/75'}`}>
-              <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
+              <SquareLoader label={t.loading} />
             </div>
           )}
           <table className="w-full text-xs border-separate border-spacing-0 min-w-[900px]">
@@ -248,7 +266,22 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRe
                     </div>
                   </td>
                 </tr>
-              ) : filteredItems.length === 0 ? (
+              ) : error ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-12">
+                    <div className="flex flex-col items-center justify-center gap-2 text-center">
+                      <div className="w-12 h-12 rounded-full bg-rose-100/70 dark:bg-rose-900/30 border border-rose-200/70 dark:border-rose-700/40 flex items-center justify-center text-rose-600 dark:text-rose-400">
+                        <AlertTriangle size={22} />
+                      </div>
+                      <span className="text-sm font-medium text-rose-700 dark:text-rose-300">{t.errTitle}</span>
+                      <span className="text-xs text-slate-500 dark:text-neutral-400 max-w-md break-words">{t.errHint}</span>
+                      <button onClick={handleReset} className="glass-btn-secondary mt-2 inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-semibold border border-slate-300 dark:border-neutral-700 transition-colors">
+                        <History size={13} /> {t.reset}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ) : filteredItems.length === 0 && !isLoading ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-12">
                     <div className="flex flex-col items-center justify-center gap-2 text-center">
@@ -263,9 +296,8 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRe
                     </div>
                   </td>
                 </tr>
-              ) : pagedItems.map(({ code, item }, i) => {
-                const lotControlled = item.lotControlled === true || item.lotControl === true;
-                const lotBadge = lotControlled ? (
+              ) : pagedItems.map((item, i) => {
+                const lotBadge = item.lotControlled ? (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border border-emerald-300/50 dark:border-emerald-700/50">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Yes
                   </span>
@@ -276,16 +308,16 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRe
                 );
 
                 return (
-                  <tr key={code} className="hover:bg-white/45 dark:hover:bg-white/[0.07] transition-colors">
+                  <tr key={item.code || `${startRow + i}`} className="hover:bg-white/45 dark:hover:bg-white/[0.07] transition-colors">
                     <td className="sticky left-0 z-10 px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono bg-transparent" style={{ color: 'var(--color-text-secondary)' }}>
                       {startRow + i}
                     </td>
                     <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono font-bold" style={{ color: 'var(--color-text-link)' }}>
-                      {code}
+                      {item.code}
                     </td>
                     <td className="px-4 py-3.5 text-left min-w-[300px] align-middle">
                       <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>
-                        [EN] {item.nameEN || item.nameID || code}
+                        [EN] {item.nameEN || item.nameID || item.code}
                       </div>
                       <div className="text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>
                         [CN] {item.nameCN || '— [CN] belum diisi —'}
