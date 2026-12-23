@@ -1,12 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, ChevronLeft, ChevronRight, History, SearchX } from 'lucide-react';
+import { History, SearchX } from 'lucide-react';
 import { PaginationToolbar } from '../components/PaginationToolbar';
 import { SquareLoader } from '../components/SquareLoader';
-import { mroApi, resolveItemName } from '../services/mroApi';
-import { ITEM_CATEGORY_LABELS } from '../data/itemCategoryReference';
-import { DashboardSummary } from '../components/DashboardSummary';
-import { CustomDatePicker } from '../components/CustomDatePicker';
-import { CustomSelect } from '../components/CustomSelect';
+import { mroApi } from '../services/mroApi';
 
 interface PublicCatalogProps {
   lang: 'ID' | 'EN' | 'CN';
@@ -14,105 +10,86 @@ interface PublicCatalogProps {
   mroRecords: import('../services/mroApi').MroRecord[];
 }
 
+type LotFilter = boolean;
+
 const LABELS = {
   ID: {
-    title: 'Daftar Transaksi Pengeluaran MRO',
-    subtitle: 'Tampilan publik (read-only) data pengeluaran MRO',
-    fromDate: 'Dari Tanggal',
-    toDate: 'Sampai Tanggal',
-    issuedNo: 'No. Pengeluaran',
-    issuedNoPh: 'Cari no. pengeluaran (mis. ISS-...)',
-    itemNo: 'Kode Barang',
-    itemNoPh: 'Cari kode barang...',
-    category: 'Kategori Barang',
-    all: 'Semua',
-    btnFind: 'Cari',
-    reset: 'Reset',
-    no: 'No',
-    colIssuedNo: 'No. Pengeluaran',
-    colIssuedDate: 'Tgl. Pengeluaran',
-    colItemNo: 'Kode Barang',
-    colItemName: 'Nama Barang',
-    colCategory: 'Kategori Barang',
-    colUom: 'Satuan',
-    colQty: 'Jumlah',
-    found: 'transaksi ditemukan',
-    show: 'Tampilkan',
-    rows: 'Baris',
-    go: 'hal',
-    page: 'Halaman',
-    of: 'dari',
-    records: 'Menampilkan',
-    noData: 'Tidak ada data transaksi.',
-  },
-  EN: {
-    title: 'MRO Expenditure Transaction List',
-    subtitle: 'Public read-only view of MRO expenditure transactions',
-    fromDate: 'From Date',
-    toDate: 'To Date',
-    issuedNo: 'Issued No.',
-    issuedNoPh: 'Search issued no. (e.g. ISS-...)',
-    itemNo: 'Item No.',
-    itemNoPh: 'Search item code...',
-    category: 'Item Category',
-    all: 'All',
-    btnFind: 'Find',
-    reset: 'Reset',
-    no: 'No',
-    colIssuedNo: 'Issued no.',
-    colIssuedDate: 'Issued date',
-    colItemNo: 'Item no.',
-    colItemName: 'Item name',
-    colCategory: 'Item category',
-    colUom: 'Unit of measure',
-    colQty: 'Quantity',
-    found: 'transactions found',
-    show: 'Show',
-    rows: 'rows',
-    go: 'page',
-    page: 'Page',
-    of: 'of',
-    records: 'Showing',
-    noData: 'No transaction data.',
-  },
-  CN: {
-    title: 'MRO 出库交易清单',
-    subtitle: 'MRO 出库交易公开只读视图',
-    fromDate: '起始日期',
-    toDate: '结束日期',
-    issuedNo: '出库单号',
-    issuedNoPh: '搜索出库单号 (例: ISS-...)',
-    itemNo: '物料代码',
-    itemNoPh: '搜索物料代码...',
-    category: '物料类别',
-    all: '全部',
-    btnFind: '查询',
-    reset: '重置',
-    no: '序号',
-    colIssuedNo: '出库单号',
-    colIssuedDate: '出库日期',
-    colItemNo: '物料代码',
-    colItemName: '物料名称',
-    colCategory: '物料类别',
-    colUom: '单位',
-    colQty: '数量',
-    found: '条记录',
-    show: '显示',
-    rows: '行',
-    go: '页',
-    page: '页',
-    of: '共',
-    records: '显示',
-    noData: '暂无交易数据。',
-  },
-} as const;
+      title: 'Daftar Master Item MRO',
+      subtitle: 'Tampilan publik (read-only) master data item MRO',
+      itemNo: 'Material No / Item No',
+      itemNoPh: 'Cari material no, nama EN, atau nama CN...',
+      colNo: 'No',
+      colItemNo: 'Item No',
+      colDescription: 'Description (CN / EN)',
+      colUom: 'Unit of Measure',
+      colLotControl: 'LOT Control',
+      reset: 'Reset',
+      lotOn: 'LOT Control: AKTIF',
+      lotOff: 'LOT Control: SEMUA',
+      show: 'Tampilkan',
+      rows: 'Baris',
+      page: 'Halaman',
+      of: 'dari',
+      records: 'Menampilkan',
+      noData: 'Belum ada pencarian.',
+      noDataHint: 'Ketik kata kunci di atas atau pilih LOT Control untuk mencari item.',
+      noResults: 'Item tidak ditemukan.',
+      noResultsHint: 'Coba ubah kata kunci atau toggle LOT Control.',
+    },
+    EN: {
+      title: 'MRO Master Item Catalog',
+      subtitle: 'Public read-only view of MRO master items',
+      itemNo: 'Material No / Item No',
+      itemNoPh: 'Search material no, EN name, or CN name...',
+      colNo: 'No',
+      colItemNo: 'Item No',
+      colDescription: 'Description (CN / EN)',
+      colUom: 'Unit of Measure',
+      colLotControl: 'LOT Control',
+      reset: 'Reset',
+      lotOn: 'LOT Control: ON',
+      lotOff: 'LOT Control: ALL',
+      show: 'Show',
+      rows: 'Rows',
+      page: 'Page',
+      of: 'of',
+      records: 'Showing',
+      noData: 'No search yet.',
+      noDataHint: 'Type a keyword above or select LOT Control to look up items.',
+      noResults: 'Item not found.',
+      noResultsHint: 'Try changing the keyword or LOT Control toggle.',
+    },
+    CN: {
+      title: 'MRO 物料主数据目录',
+      subtitle: 'MRO 物料主数据公开只读视图',
+      itemNo: '物料编号 / Item No',
+      itemNoPh: '搜索物料编号、英文名或中文名...',
+      colNo: '序号',
+      colItemNo: '物料编号',
+      colDescription: '描述 (中文 / 英文)',
+      colUom: '单位',
+      colLotControl: '批次控制',
+      reset: '重置',
+      lotOn: '批次管理: ON',
+      lotOff: '批次管理: 全部',
+      show: '显示',
+      rows: '行',
+      page: '页',
+      of: '共',
+      records: '显示',
+      noData: '尚未搜索。',
+      noDataHint: '请在上方输入关键词或选择批次管理以查询物料。',
+      noResults: '未找到物料。',
+      noResultsHint: '请尝试更改关键词或批次管理筛选。',
+    },
+  } as const;
 
 export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRecords }) => {
   const isDarkMode = theme === 'dark';
   const [pageSize, setPageSize] = useState(25);
   const [currentPage, setCurrentPage] = useState(1);
-  const [draftFilters, setDraftFilters] = useState({ from: '', to: '', issuedNo: '', itemNo: '', category: 'ALL' });
-  const [appliedFilters, setAppliedFilters] = useState({ from: '', to: '', issuedNo: '', itemNo: '', category: 'ALL' });
+  const [keyword, setKeyword] = useState('');
+  const [lotFilter, setLotFilter] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState(false);
   const [masterItems, setMasterItems] = useState<Record<string, any>>(() => mroApi.getMasterItems());
   const [localRecords, setLocalRecords] = useState(mroRecords);
@@ -126,7 +103,6 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRe
       setLocalRecords(prev => prev.map(r => mroApi && typeof (mroApi as any).enrichRecordWithMaster === 'function'
         ? (mroApi as any).enrichRecordWithMaster(r, latest)
         : r));
-      // fallback: if enrich not exposed, reload records
       mroApi.listRecords().then(recs => setLocalRecords(recs)).catch(() => {});
     };
     const onStorage = (e: StorageEvent) => { if (e.key === 'mro-master-items-v13') refresh(); };
@@ -139,6 +115,7 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRe
       window.removeEventListener('storage', onStorage);
     };
   }, []);
+
   const t = LABELS[lang];
 
   const triggerLoading = () => {
@@ -146,116 +123,88 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRe
     setTimeout(() => setIsLoading(false), 350);
   };
 
-  const categories = useMemo(
-    () => Object.keys(ITEM_CATEGORY_LABELS)
-      .map(code => {
-        const def = ITEM_CATEGORY_LABELS[code as string] || {};
-        return { value: code, label: def.ref ? `${def.ref} - ${def.EN} (${def.CN})` : code };
+  const isActiveQuery = keyword.trim() !== '' || lotFilter;
+
+  // Live filter: keyword matches Item No / EN / CN description AND LOT Control toggle (AND logic)
+  const filteredItems = useMemo(() => {
+    if (!isActiveQuery) return [];
+    const q = keyword.trim().toLowerCase();
+    return Object.entries(masterItems)
+      .filter(([code, item]) => {
+        const keywordOk = !q
+          || code.toLowerCase().includes(q)
+          || (item.itemNo || '').toLowerCase().includes(q)
+          || (item.nameEN || item.nameID || '').toLowerCase().includes(q)
+          || (item.nameCN || '').toLowerCase().includes(q);
+        const lotControlled = item.lotControlled === true || item.lotControl === true;
+        const lotOk = !lotFilter || lotControlled;
+        return keywordOk && lotOk;
       })
-      .sort((a, b) => a.value.localeCompare(b.value)),
-    []
-  );
+      .map(([code, item]) => ({ code, item }));
+  }, [masterItems, keyword, lotFilter, isActiveQuery]);
 
-  const filteredRecords = useMemo(() => {
-    return localRecords.filter(rec => {
-      const item = masterItems[rec.itemNo];
-      const fromOk = !appliedFilters.from || rec.date >= appliedFilters.from;
-      const toOk = !appliedFilters.to || rec.date <= appliedFilters.to;
-      const issuedOk = !appliedFilters.issuedNo || rec.issuedNo.toLowerCase().includes(appliedFilters.issuedNo.toLowerCase());
-      const itemNoOk = !appliedFilters.itemNo || rec.itemNo.toLowerCase().includes(appliedFilters.itemNo.toLowerCase());
-      const catOk = appliedFilters.category === 'ALL' || (item?.category === appliedFilters.category);
-      return fromOk && toOk && issuedOk && itemNoOk && catOk;
-    });
-  }, [localRecords, appliedFilters, masterItems]);
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
+  const startRow = filteredItems.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const endRow = Math.min(currentPage * pageSize, filteredItems.length);
+  const pagedItems = filteredItems.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
-  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
-  const startRow = filteredRecords.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
-  const endRow = Math.min(currentPage * pageSize, filteredRecords.length);
-  const pagedRecords = filteredRecords.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-
-  const handleApplyFilter = () => {
-    setAppliedFilters({ ...draftFilters });
-    setCurrentPage(1);
-    triggerLoading();
-  };
-
-  const handleResetFilter = () => {
-    setDraftFilters({ from: '', to: '', issuedNo: '', itemNo: '', category: 'ALL' });
-    setAppliedFilters({ from: '', to: '', issuedNo: '', itemNo: '', category: 'ALL' });
+  const handleReset = () => {
+    setKeyword('');
+    setLotFilter(false);
     setCurrentPage(1);
     triggerLoading();
   };
 
   return (
     <div className="space-y-4">
-      {/* Dashboard KPI Cards */}
-      <DashboardSummary lang={lang} theme={theme} mroRecords={mroRecords} />
+      {/* Search & Filter Card */}
+      <div className="glass-surface rounded-xl p-5 border relative z-30" style={{ borderColor: 'var(--color-border)' }}>
+        <h2 className="text-base font-bold mb-1">{t.title}</h2>
+        <p className="text-[11px] mb-4" style={{ color: 'var(--color-text-secondary)' }}>{t.subtitle}</p>
 
-            {/* Search & Filter Card */}
-            <div className="glass-surface rounded-xl p-5 border relative z-30"
-                 style={{ borderColor: 'var(--color-border)' }}>
-              <h2 className="text-base font-bold mb-1">{t.title}</h2>
-              <p className="text-[11px] mb-4" style={{ color: 'var(--color-text-secondary)' }}>{t.subtitle}</p>
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2 mt-4">
+          <input
+            type="text"
+            placeholder={t.itemNoPh}
+            value={keyword}
+            onChange={e => { setKeyword(e.target.value); setCurrentPage(1); }}
+            className="glass-input flex-1 min-w-0 rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500"
+          />
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider block" style={{ color: 'var(--color-text-secondary)' }}>{t.fromDate}</label>
-                  <CustomDatePicker
-                    value={draftFilters.from}
-                    onChange={(val) => setDraftFilters(p => ({ ...p, from: val }))}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider block" style={{ color: 'var(--color-text-secondary)' }}>{t.toDate}</label>
-                  <CustomDatePicker
-                    value={draftFilters.to}
-                    onChange={(val) => setDraftFilters(p => ({ ...p, to: val }))}
-                  />
-                </div>
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-bold uppercase tracking-wider block" style={{ color: 'var(--color-text-secondary)' }}>{t.issuedNo}</label>
-            <input type="text" value={draftFilters.issuedNo} placeholder={t.issuedNoPh}
-                   onChange={e => setDraftFilters(p => ({ ...p, issuedNo: e.target.value }))}
-                   className="glass-input w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500" />
+          {/* LOT Control pill toggle */}
+          <div className="inline-flex items-stretch shrink-0 self-start lg:self-auto">
+            <button
+              type="button"
+              onClick={() => { setLotFilter(!lotFilter); setCurrentPage(1); }}
+              className={`inline-flex items-center justify-center gap-2 h-9 px-3 rounded-lg border transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500 ${
+                lotFilter
+                  ? 'bg-blue-50/90 dark:bg-blue-500/20 border border-blue-300/80 dark:border-blue-400/50 text-blue-700 dark:text-blue-200'
+                  : 'bg-white/60 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-600/50 text-slate-600 dark:text-slate-500'
+              }`}
+              title={lotFilter ? 'Turn OFF' : 'Turn ON'}
+            >
+              <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${lotFilter ? 'bg-blue-700 dark:bg-blue-400' : 'bg-slate-300 dark:bg-slate-500'}`}></span>
+              <span className="text-xs font-bold whitespace-nowrap">{lotFilter ? t.lotOn : t.lotOff}</span>
+            </button>
           </div>
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-bold uppercase tracking-wider block" style={{ color: 'var(--color-text-secondary)' }}>{t.itemNo}</label>
-            <input type="text" value={draftFilters.itemNo} placeholder={t.itemNoPh}
-                   onChange={e => setDraftFilters(p => ({ ...p, itemNo: e.target.value }))}
-                   className="glass-input w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500" />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-bold uppercase tracking-wider block" style={{ color: 'var(--color-text-secondary)' }}>{t.category}</label>
-            <CustomSelect
-              options={[{ value: 'ALL', label: t.all }, ...categories.map(c => ({ value: c.value, label: c.label }))]}
-              value={draftFilters.category}
-              onChange={val => setDraftFilters(p => ({ ...p, category: val }))}
-              placeholder={t.all}
-            />
-          </div>
-        </div>
 
-        <div className="flex items-center gap-2 mt-4">
-          <button onClick={handleApplyFilter}
-                  className="inline-flex items-center gap-2 px-4 h-9 rounded-lg text-xs font-bold text-white transition-colors bg-emerald-600 hover:bg-emerald-700 shadow-sm">
-            <Search size={14} />
-            {t.btnFind}
-          </button>
-          <button onClick={handleResetFilter}
-                  className="glass-btn-secondary inline-flex items-center justify-center px-3 h-9 rounded-lg border transition-colors"
-                  title={t.reset}>
-            <History size={16} />
+          <button
+            onClick={handleReset}
+            className="glass-btn-secondary inline-flex items-center justify-center gap-1.5 px-3 h-9 rounded-lg border transition-colors shrink-0"
+            title={t.reset}
+          >
+            <History size={16} /> {t.reset}
           </button>
         </div>
       </div>
 
       {/* Table Card — Toolbar Pagination + Tabel dalam 1 container glass */}
-      <div className="glass-surface rounded-2xl overflow-hidden relative z-10">
+      <div className="glass-surface rounded-2xl overflow-hidden relative z-10" style={{ borderColor: 'var(--color-border)' }}>
         {/* Pagination Bar (Top) */}
         <PaginationToolbar
           startRow={startRow}
           endRow={endRow}
-          total={filteredRecords.length}
+          total={filteredItems.length}
           currentPage={currentPage}
           totalPages={totalPages}
           pageSize={pageSize}
@@ -276,94 +225,84 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme, mroRe
               <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
             </div>
           )}
-          <table className="w-full text-xs border-separate border-spacing-0 min-w-[1100px]">
+          <table className="w-full text-xs border-separate border-spacing-0 min-w-[900px]">
             <thead className="text-[11px] font-bold uppercase tracking-wider">
               <tr>
-                <th className="sticky top-0 left-0 z-30 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.no}</th>
-                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colIssuedNo}</th>
-                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colIssuedDate}</th>
+                <th className="sticky top-0 left-0 z-30 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colNo}</th>
                 <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colItemNo}</th>
-                <th className="sticky top-0 z-20 px-4 py-3.5 text-left min-w-[260px] glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colItemName}</th>
-                <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colCategory}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-left min-w-[300px] glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colDescription}</th>
                 <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colUom}</th>
-                <th className="sticky top-0 z-20 px-4 py-3.5 text-right whitespace-nowrap tabular-nums glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colQty}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colLotControl}</th>
               </tr>
             </thead>
             <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
-              {pagedRecords.length > 0 ? pagedRecords.map((rec, i) => {
-                const item = masterItems[rec.itemNo];
-                const nameId = resolveItemName(item, 'ID', rec.itemNo);
-                const nameEn = resolveItemName(item, 'EN', rec.itemNo);
-                const nameCn = resolveItemName(item, 'CN', rec.itemNo);
-                return (
-                  <tr key={rec.id} className="hover:bg-white/45 dark:hover:bg-white/[0.07] transition-colors">
-                      <td className="sticky left-0 z-10 px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono bg-transparent" style={{ color: 'var(--color-text-secondary)' }}>
-                      {startRow + i}
-                    </td>
-                    <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono font-semibold" style={{ color: 'var(--color-text-primary)' }}>
-                      {rec.issuedNo}
-                    </td>
-                    <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono" style={{ color: 'var(--color-text-secondary)' }}>
-                      {rec.date}
-                    </td>
-                    <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono font-bold" style={{ color: 'var(--color-text-link)' }}>
-                      {rec.itemNo}
-                    </td>
-                    <td className="px-4 py-3.5 text-left min-w-[260px] align-middle">
-                      <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>
-                        [EN] {item?.nameEN || item?.nameID || rec.itemNo}
-                      </div>
-                      <div className="text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>
-                        [CN] {item?.nameCN || '— [CN] belum diisi —'}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-left align-middle">
-                      {(() => {
-                        const code = item?.item_category || (typeof item?.category === 'string' && item.category.startsWith('IC') ? item.category : '');
-                        const cat = code ? ITEM_CATEGORY_LABELS[code] : null;
-                        if (cat) {
-                          return (
-                            <div className="flex flex-col leading-tight">
-                              <span className="font-medium" style={{ color: 'var(--color-text-primary)' }}>{cat.ref} - {cat.EN}</span>
-                              <span className="text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>{cat.CN}</span>
-                            </div>
-                          );
-                        }
-                        return <span style={{ color: 'var(--color-text-secondary)' }}>{item?.category ?? '—'}</span>;
-                      })()}
-                    </td>
-                    <td className="px-4 py-3.5 text-center font-mono font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
-                      {(() => {
-                        const cn = item?.cn_uom || '';
-                        const en = item?.en_uom || rec.uom || item?.uom || '';
-                        if (cn && en) return `${cn} / ${en}`;
-                        return cn || en || '—';
-                      })()}
-                    </td>
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap tabular-nums align-middle font-mono font-bold" style={{ color: 'var(--color-text-primary)' }}>
-                      {rec.qty}
-                    </td>
-                  </tr>
-                );
-              }) : (
+              {!isActiveQuery ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12">
+                  <td colSpan={5} className="px-4 py-12">
                     <div className="flex flex-col items-center justify-center gap-2 text-center">
                       <div className="w-12 h-12 rounded-full bg-slate-100/70 glass-pill border border-slate-200/70 dark:border-white/15 flex items-center justify-center text-slate-400 dark:text-neutral-500">
                         <SearchX size={22} />
                       </div>
                       <span className="text-sm font-medium text-slate-700 dark:text-neutral-200">{t.noData}</span>
-                      <span className="text-xs text-slate-500 dark:text-neutral-400">
-                        {lang === 'ID' ? 'Coba ubah kata kunci atau filter pencarian' : lang === 'CN' ? '请尝试更改关键字或搜索筛选条件' : 'Try changing keywords or search filters'}
-                      </span>
-                      <button onClick={handleResetFilter}
-                              className="glass-btn-secondary mt-2 inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-semibold border border-slate-300 dark:border-neutral-700 transition-colors">
+                      <span className="text-xs text-slate-500 dark:text-neutral-400">{t.noDataHint}</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : filteredItems.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-12">
+                    <div className="flex flex-col items-center justify-center gap-2 text-center">
+                      <div className="w-12 h-12 rounded-full bg-slate-100/70 glass-pill border border-slate-200/70 dark:border-white/15 flex items-center justify-center text-slate-400 dark:text-neutral-500">
+                        <SearchX size={22} />
+                      </div>
+                      <span className="text-sm font-medium text-slate-700 dark:text-neutral-200">{t.noResults}</span>
+                      <span className="text-xs text-slate-500 dark:text-neutral-400">{t.noResultsHint}</span>
+                      <button onClick={handleReset} className="glass-btn-secondary mt-2 inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-semibold border border-slate-300 dark:border-neutral-700 transition-colors">
                         <History size={13} /> {t.reset}
                       </button>
                     </div>
                   </td>
                 </tr>
-              )}
+              ) : pagedItems.map(({ code, item }, i) => {
+                const lotControlled = item.lotControlled === true || item.lotControl === true;
+                const lotBadge = lotControlled ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border border-emerald-300/50 dark:border-emerald-700/50">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Yes
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-300/50 dark:border-rose-700/50">
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500" /> No
+                  </span>
+                );
+
+                return (
+                  <tr key={code} className="hover:bg-white/45 dark:hover:bg-white/[0.07] transition-colors">
+                    <td className="sticky left-0 z-10 px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono bg-transparent" style={{ color: 'var(--color-text-secondary)' }}>
+                      {startRow + i}
+                    </td>
+                    <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono font-bold" style={{ color: 'var(--color-text-link)' }}>
+                      {code}
+                    </td>
+                    <td className="px-4 py-3.5 text-left min-w-[300px] align-middle">
+                      <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>
+                        [EN] {item.nameEN || item.nameID || code}
+                      </div>
+                      <div className="text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>
+                        [CN] {item.nameCN || '— [CN] belum diisi —'}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5 text-center align-middle font-mono font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
+                      {(() => {
+                        const cn = item.cn_uom || '';
+                        const en = item.en_uom || item.uom || '';
+                        if (cn && en) return `${cn} / ${en}`;
+                        return cn || en || '—';
+                      })()}
+                    </td>
+                    <td className="px-4 py-3.5 text-center align-middle">{lotBadge}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
