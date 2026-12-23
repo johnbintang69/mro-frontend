@@ -3,6 +3,7 @@ import {
   Search, Edit, AlertTriangle, X, Download, RefreshCw, SearchX,
 } from 'lucide-react';
 import { PaginationToolbar } from './PaginationToolbar';
+import { TableLoadingRow } from './TableLoadingRow';
 import { CustomSelect } from './CustomSelect';
 import { mroApi } from '../services/mroApi';
 import { SquareLoader } from './SquareLoader';
@@ -378,12 +379,6 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
         />
 
       <div className="relative overflow-auto max-h-[68vh] table-scrollbar">
-        {isLoading && (
-          <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDark ? 'bg-slate-900/60' : 'bg-white/75'}`}>
-            <SquareLoader label={t.loading} />
-          </div>
-        )}
-
         <table className="w-full text-left border-separate border-spacing-0 min-w-[1000px] text-[11px]">
           <thead className="text-[11px] font-bold uppercase tracking-wider">
             <tr>
@@ -398,7 +393,9 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
             </tr>
           </thead>
           <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
-            {pagedResults.length > 0 ? pagedResults.map(r => {
+            {isLoading ? (
+              <TableLoadingRow colSpan={8} label={t.loading} />
+            ) : pagedResults.length > 0 ? pagedResults.map(r => {
               const complete = isComplete(r);
                             const isIncomplete = (!r.en_desc || !r.en_desc.trim()) ||
                                                  (!r.en_uom || !r.en_uom.trim()) ||

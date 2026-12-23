@@ -26,6 +26,7 @@ import './components/ThemeDayNightSwitch.css';
 import { CustomDatePicker } from './components/CustomDatePicker';
 import { CustomSelect } from './components/CustomSelect';
 import { SquareLoader } from './components/SquareLoader';
+import { TableLoadingRow } from './components/TableLoadingRow';
 import { ConfirmModal } from './components/ConfirmModal';
 import './components/SquareLoader.css';
 import { AuthModal } from './modals/AuthModal';
@@ -1412,11 +1413,6 @@ export default function App() {
 
           {/* Data table */}
           <div className="relative overflow-auto max-h-[68vh] table-scrollbar">
-            {isLoading && (
-              <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-slate-900/70' : 'bg-white/75'}`}>
-                <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
-              </div>
-            )}
             <table className="w-full text-left border-separate border-spacing-0 min-w-[1680px]">
               <thead className="text-[11px] font-bold uppercase tracking-wider">
                 <tr>
@@ -1437,7 +1433,9 @@ export default function App() {
                 </tr>
               </thead>
               <tbody className="text-[11px] [&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
-                {pagedRecords.length > 0 ? pagedRecords.map((rec, i) => {
+                {isLoading ? (
+                  <TableLoadingRow colSpan={14} label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
+                ) : pagedRecords.length > 0 ? pagedRecords.map((rec, i) => {
                   const age = getAgeStatus(rec.createdAtMs);
                   const isSelected = selectedId === rec.id;
                   const item = masterItems[rec.itemNo];
@@ -1667,11 +1665,6 @@ export default function App() {
           <div className="mb-4">
             <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.issuedListItems}</label>
             <div className="relative overflow-auto max-h-[68vh] rounded-t-xl border border-slate-200 dark:border-neutral-800 table-scrollbar bg-white/95 dark:bg-[#111e35]/95 backdrop-blur-xl">
-        {isLoading && (
-            <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-slate-900/70' : 'bg-white/75'}`}>
-              <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
-            </div>
-        )}
               <table className="w-full text-xs border-separate border-spacing-0 min-w-[1100px]">
                 <thead className="text-[11px] font-bold uppercase tracking-wider">
                   <tr>

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { History, SearchX, AlertTriangle } from 'lucide-react';
 import { PaginationToolbar } from '../components/PaginationToolbar';
-import { SquareLoader } from '../components/SquareLoader';
+import { TableLoadingRow } from '../components/TableLoadingRow';
 import { mroApi } from '../services/mroApi';
 
 interface PublicCatalogProps {
@@ -230,13 +230,6 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme }) => 
 
       {/* Table Card — Toolbar Pagination + Tabel dalam 1 container glass */}
       <div className="glass-surface rounded-2xl overflow-hidden relative z-10" style={{ borderColor: 'var(--color-border)' }}>
-        {/* Loading overlay */}
-        {isLoading && (
-          <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-slate-900/70' : 'bg-white/75'}`}>
-            <SquareLoader label={t.loading} />
-          </div>
-        )}
-
         {/* Pagination Bar (Top) */}
         <PaginationToolbar
           startRow={startRow}
@@ -268,7 +261,9 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme }) => 
               </tr>
             </thead>
             <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
-              {!isActiveQuery ? (
+              {isLoading ? (
+                <TableLoadingRow colSpan={5} label={t.loading} />
+              ) : !isActiveQuery ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-12">
                     <div className="flex flex-col items-center justify-center gap-2 text-center">
@@ -295,7 +290,7 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme }) => 
                     </div>
                   </td>
                 </tr>
-              ) : filteredItems.length === 0 && !isLoading ? (
+              ) : filteredItems.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-12">
                     <div className="flex flex-col items-center justify-center gap-2 text-center">

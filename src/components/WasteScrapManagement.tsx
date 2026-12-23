@@ -6,6 +6,7 @@ import type { MroRecord } from '../services/mroApi';
 import { CustomDatePicker } from './CustomDatePicker';
 import { SquareLoader } from './SquareLoader';
 import { PaginationToolbar } from './PaginationToolbar';
+import { TableLoadingRow } from './TableLoadingRow';
 import { CustomSelect } from './CustomSelect';
 
 interface WasteScrapManagementProps {
@@ -43,7 +44,8 @@ const LABELS = {
     refPlaceholder: 'BA-SCRAP-2026-001',
     validatedBy: 'Divalidasi oleh',
     validatedAt: 'pada',
-    noData: 'Tidak ada data transaksi.'
+    noData: 'Tidak ada data transaksi.',
+    loading: 'Memuat data...',
   },
   EN: {
     title: 'Waste/Scrap Management',
@@ -70,7 +72,8 @@ const LABELS = {
     refPlaceholder: 'BA-SCRAP-2026-001',
     validatedBy: 'Validated by',
     validatedAt: 'on',
-    noData: 'No transaction data.'
+    noData: 'No transaction data.',
+    loading: 'Searching items...',
   },
   CN: {
     title: '废料/报废管理',
@@ -97,7 +100,8 @@ const LABELS = {
     refPlaceholder: 'BA-SCRAP-2026-001',
     validatedBy: '验证人',
     validatedAt: '于',
-    noData: '暂无交易数据。'
+    noData: '暂无交易数据。',
+    loading: '正在搜索物料...',
   },
 };
 
@@ -281,11 +285,6 @@ export const WasteScrapManagement: React.FC<WasteScrapManagementProps> = ({ lang
         />
 
         <div className="relative overflow-auto max-h-[68vh] table-scrollbar">
-      {isLoading && (
-        <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-slate-900/60' : 'bg-white/75'}`}>
-          <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
-        </div>
-      )}
           <table className="w-full text-xs border-separate border-spacing-0 min-w-[1100px]">
             <thead className="text-[11px] font-bold uppercase tracking-wider">
               <tr>
@@ -303,7 +302,9 @@ export const WasteScrapManagement: React.FC<WasteScrapManagementProps> = ({ lang
               </tr>
             </thead>
             <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
-              {results.length === 0 && (
+              {isLoading ? (
+                <TableLoadingRow colSpan={11} label={t.loading} />
+              ) : results.length === 0 ? (
                 <tr>
                   <td colSpan={11} className="px-4 py-12">
                     <div className="flex flex-col items-center justify-center gap-2 text-center">
@@ -321,8 +322,7 @@ export const WasteScrapManagement: React.FC<WasteScrapManagementProps> = ({ lang
                     </div>
                   </td>
                 </tr>
-              )}
-              {pagedResults.map((rec, idx) => {
+              ) : pagedResults.map((rec, idx) => {
                 const item = masterItems[rec.itemNo];
                 const isValidated = rec.outboundValidated === true;
                 return (

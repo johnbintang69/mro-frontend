@@ -5,6 +5,7 @@ import { DEPARTMENTS } from '../services/mroApi';
 import { SquareLoader } from './SquareLoader';
 import { ConfirmModal } from './ConfirmModal';
 import { PaginationToolbar } from './PaginationToolbar';
+import { TableLoadingRow } from './TableLoadingRow';
 import { CustomSelect } from './CustomSelect';
 
 interface UserManagementProps {
@@ -222,11 +223,6 @@ export const UserManagement: React.FC<UserManagementProps> = ({ lang, theme, cur
         />
 
         <div className="relative overflow-auto max-h-[68vh] table-scrollbar">
-          {isLoading && (
-            <div className={`absolute inset-0 z-40 flex items-center justify-center backdrop-blur-[1px] ${isDarkMode ? 'bg-slate-900/60' : 'bg-white/75'}`}>
-              <SquareLoader label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
-            </div>
-          )}
           <table className="w-full text-xs border-separate border-spacing-0 min-w-[900px]">
             <thead className="text-[11px] font-bold uppercase tracking-wider">
               <tr>
@@ -239,7 +235,9 @@ export const UserManagement: React.FC<UserManagementProps> = ({ lang, theme, cur
               </tr>
             </thead>
             <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
-              {filteredUsers.length === 0 && (
+              {isLoading ? (
+                <TableLoadingRow colSpan={6} label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
+              ) : filteredUsers.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-12">
                     <div className="flex flex-col items-center justify-center gap-2 text-center">
@@ -257,8 +255,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ lang, theme, cur
                     </div>
                   </td>
                 </tr>
-              )}
-              {pagedUsers.map((user, idx) => {
+              ) : pagedUsers.map((user, idx) => {
                 return (
                   <tr key={user.id} 
                       onClick={() => setSelectedId(user.id)}
