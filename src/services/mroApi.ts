@@ -513,8 +513,8 @@ export const mroApi = {
   },
 
   /**
-   * Guest View Item Search integration.
-   * Method: POST, URL: `${API_BASE_URL}/api/tx`
+   * Guest View Item Search integration (real API).
+   * POST txUrl() => http://10.199.2.42:5151/api/tx
    * Body: { "tx_code": 1, "data": { "q": "<keyword>" } }
    */
   async login(email: string, password: string): Promise<LoginResult> {
@@ -570,19 +570,23 @@ export const mroApi = {
   async searchPublicCatalog(keyword: string, signal?: AbortSignal): Promise<any[]> {
     if (!USE_MOCK) {
       try {
-        const res = await postTx<{ data: any[] }>(TX.PUBLIC_SEARCH, { q: keyword }, signal);
-        const rawList = res.data || [];
-        return rawList.map((raw: any) => ({
-          code: raw.item_no_src || raw.item_no || raw.itemNo || raw.code || '',
-          itemNo: raw.item_no_src || raw.item_no || raw.itemNo || raw.code || '',
-          nameEN: raw.item_desc || raw.item_desc_src || raw.nameEN || '',
-          nameCN: raw.item_desc_src || raw.nameCN || '',
-          nameID: raw.item_desc || raw.nameID || raw.descriptionID || '',
-          uom: raw.base_unit || raw.base_unit_src || raw.uom || 'PCS',
-          cn_uom: raw.base_unit_src || raw.cn_uom,
-          en_uom: raw.base_unit || raw.en_uom,
-          lotControlled: raw.lot_control === 1 || raw.lot_control === true || raw.lot_controlled === true,
-        }));
+        const json = await postTx<any>(TX.PUBLIC_SEARCH, { q: keyword }, signal);
+        // Backend pattern: { success, data, error } — same handling as the pre-postTx version.
+        const rawList = json?.data || json?.result || json || [];
+        if (Array.isArray(rawList)) {
+          return rawList.map((raw: any) => ({
+            code: raw.material_no || raw.item_no_src || raw.item_no || raw.itemNo || raw.code || '',
+            itemNo: raw.material_no || raw.item_no_src || raw.item_no || raw.itemNo || raw.code || '',
+            nameEN: raw.item_desc || raw.nameEN || raw.descriptionEN || '',
+            nameCN: raw.item_desc_src || raw.nameCN || raw.descriptionCN || '',
+            nameID: raw.item_desc || raw.nameID || raw.descriptionID || '',
+            uom: raw.base_unit || raw.base_unit_src || raw.uom || 'PCS',
+            cn_uom: raw.base_unit_src || raw.cn_uom,
+            en_uom: raw.base_unit || raw.en_uom,
+            lotControlled: raw.lot_control === 1 || raw.lot_control === true || raw.lot_controlled === true,
+          }));
+        }
+        return [];
       } catch (err) {
         console.error('MRO API (Public Search) Error:', err);
         throw err;

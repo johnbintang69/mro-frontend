@@ -80,11 +80,18 @@ export function setServerTime(serverTime: string) {
   try { serverTime ? sessionStorage.setItem(SERVER_TIME_KEY, serverTime) : sessionStorage.removeItem(SERVER_TIME_KEY); } catch { /* ignore */ }
 }
 
+/** Build the transaction endpoint URL safely (plain string ops, never `new URL('/tx', base)`). */
+export function txUrl(): string {
+  const base = API_BASE_URL.replace(/\/+$/, '');
+  if (base.endsWith('/api')) return `${base}/tx`;
+  if (base.endsWith('/tx')) return base;
+  return `${base}/api/tx`;
+}
+
 /**
  * Single POST helper for the transaction endpoint.
  * Body: { tx_code, data } — adds the bearer token when one is stored.
- * URL is built with plain string concat (`${base.replace(/\/+$/, '')}/tx`) so the
- * `/api` path segment is never resolved away like `new URL('/tx', base)` would.
+ * URL is built with the txUrl() helper so the `/api` path segment is preserved.
  */
 export async function postTx<T = any>(
   txCode: number,
@@ -92,7 +99,7 @@ export async function postTx<T = any>(
   signal?: AbortSignal,
 ): Promise<T> {
   const token = getAuthToken();
-  const url = `${API_BASE_URL.replace(/\/+$/, '')}/tx`;
+  const url = txUrl();
   const res = await fetch(url, {
     method: 'POST',
     headers: {
