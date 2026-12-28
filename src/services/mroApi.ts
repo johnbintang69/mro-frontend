@@ -545,13 +545,16 @@ export const mroApi = {
     return mockRes;
   },
 
-  async checkItems(q: string, limit: number = 50): Promise<MasterItem[]> {
-    if (!USE_MOCK) {
-      const res = await postTx<{ data: any[] }>(TX.PMC_CHECK_ITEM, { q, limit });
-      return (res.data || []).map(mapTxItemToMasterItem);
-    }
-    return Object.values(MASTER_ITEMS).slice(0, limit);
-  },
+  async checkItems(q: string, limit: number = 50): Promise<{ items: MasterItem[]; total: number }> {
+      if (!USE_MOCK) {
+        const res = await postTx<{ data: any[], total?: number }>(TX.PMC_CHECK_ITEM, { q, limit });
+        const rawList = res.data || [];
+        const total = res.total ?? rawList.length;
+        return { items: rawList.map(mapTxItemToMasterItem), total };
+      }
+      const mockItems = Object.values(MASTER_ITEMS).slice(0, limit);
+      return { items: mockItems, total: mockItems.length };
+    },
 
   async updateItem(data: {
     id: number;

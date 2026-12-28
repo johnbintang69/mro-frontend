@@ -94,6 +94,7 @@ const isComplete = (r: MasterItemRow) => {
 
 export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang, theme, currentDept, currentUser, rbacRole }) => {
   const [items, setItems] = useState<MasterItemRow[]>([]);
+  const [totalItemsCount, setTotalItemsCount] = useState<number>(0);
   const [query, setQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -127,14 +128,17 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
         // Fallback to seed for mock mode
         const raw = localStorage.getItem(STORAGE_KEY);
         const parsed = raw ? JSON.parse(raw) : SEED;
-        setItems(parsed.map((r: any) => ({ ...r, en_desc: r.en_desc || r.nameEN || '' })));
+        const mapped = parsed.map((r: any) => ({ ...r, en_desc: r.en_desc || r.nameEN || '' }));
+        setItems(mapped);
+        setTotalItemsCount(mapped.length);
         return;
       }
 
       setIsLoading(true);
       try {
         const res = await mroApi.checkItems(query, 1000); // Fetch large batch for client-side filter/page
-        setItems(res.map(mapApiRow));
+        setItems(res.items.map(mapApiRow));
+        setTotalItemsCount(res.total);
       } catch (err) {
         setToast('Failed to fetch master items from API');
         console.error(err);
@@ -410,7 +414,7 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
         <PaginationToolbar
           startRow={startRow}
           endRow={endRow}
-          total={filteredItems.length}
+          total={totalItemsCount || filteredItems.length}
           currentPage={safePage}
           totalPages={totalPages}
           pageSize={pageSize}
