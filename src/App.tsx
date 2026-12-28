@@ -1,4 +1,4 @@
-import { USE_MOCK } from './services/env';
+import { USE_MOCK, setAuthToken, setServerTime, type AuthUser } from './services/env';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   ArrowLeft,
@@ -51,6 +51,9 @@ import {
   mroApi,
   resolveItemName,
   onlyCompleteActive,
+  roleLabel,
+  isPmcAdmin,
+  isNormalUser,
   type MasterItem,
 } from './services/mroApi';
 
@@ -72,6 +75,7 @@ interface AppSession {
   currentUser: string;
   currentDept: Department;
   activeTab: AppTab;
+  authUser?: AuthUser | null;
 }
 
 const readSession = (): AppSession | null => {
@@ -89,6 +93,7 @@ const readSession = (): AppSession | null => {
       currentUser: typeof parsed.currentUser === 'string' ? parsed.currentUser : '',
       currentDept: typeof parsed.currentDept === 'string' ? parsed.currentDept : 'IT',
       activeTab: tab,
+      authUser: parsed.authUser ?? null,
     };
   } catch {
     return null;
@@ -517,6 +522,7 @@ export default function App() {
   const initialSession = readSession();
   const [activeDept, setActiveDept] = useState<Department>(initialSession?.currentDept ?? 'IT');
   const [currentUser, setCurrentUser] = useState<string>(initialSession?.currentUser ?? '');
+  const [authUser, setAuthUser] = useState<AuthUser | null>(initialSession?.authUser ?? null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(initialSession?.isLoggedIn ?? false);
   const [authTransition, setAuthTransition] = useState<'login' | 'logout' | null>(null);
   const [activeTab, setActiveTab] = useState<'mro' | 'waste' | 'master' | 'users'>(initialSession?.activeTab ?? 'mro');
@@ -582,9 +588,9 @@ export default function App() {
   // Persistence: Update sessionStorage whenever login session changes
   useEffect(() => {
     if (isAuthenticated) {
-      writeSession({ isLoggedIn: true, currentUser, currentDept: activeDept, activeTab });
+      writeSession({ isLoggedIn: true, currentUser, currentDept: activeDept, activeTab, authUser });
     }
-  }, [isAuthenticated, currentUser, activeDept, activeTab]);
+  }, [isAuthenticated, currentUser, activeDept, activeTab, authUser]);
 
   useEffect(() => {
     // Restore theme from localStorage
@@ -1053,22 +1059,22 @@ export default function App() {
     ID: {
       loginTitle: 'Masuk ke Workspace MRO', emailPlaceholder: 'Email',
       passwordPlaceholder: 'Password', signin: 'Sign In', demoMode: 'Simulasi Role (Demo)',
-      demoHint: '', recaptcha: 'Protected by Google reCAPTCHA v3',
-      invalidEmail: 'Format email tidak valid', invalidPassword: 'Password wajib diisi',
+      demoHint: 'Mode demo: role dipilih manual. Mode API: role dari server.', recaptcha: 'Protected by Google reCAPTCHA v3',
+      invalidEmail: 'Format email tidak valid', invalidPassword: 'Password wajib diisi', loginFailed: 'Login gagal. Periksa kredensial Anda.',
       loginBtn: 'Login', logoutBtn: 'Logout'
     },
     EN: {
       loginTitle: 'Sign in to MRO Workspace', emailPlaceholder: 'Email',
       passwordPlaceholder: 'Password', signin: 'Sign In', demoMode: 'Role Simulation (Demo)',
-      demoHint: '', recaptcha: 'Protected by Google reCAPTCHA v3',
-      invalidEmail: 'Invalid email format', invalidPassword: 'Password is required',
+      demoHint: 'Demo mode: role selected manually. API mode: role from server.', recaptcha: 'Protected by Google reCAPTCHA v3',
+      invalidEmail: 'Invalid email format', invalidPassword: 'Password is required', loginFailed: 'Login failed. Check your credentials.',
       loginBtn: 'Login', logoutBtn: 'Logout'
     },
     CN: {
       loginTitle: '登录 MRO 工作区', emailPlaceholder: 'Email',
       passwordPlaceholder: '密码', signin: '登录', demoMode: '角色模拟 (演示)',
-      demoHint: '', recaptcha: '由 Google reCAPTCHA v3 保护',
-      invalidEmail: '邮箱格式无效', invalidPassword: '密码不能为空',
+      demoHint: '演示模式：手动选择角色。API 模式：角色来自服务器。', recaptcha: '由 Google reCAPTCHA v3 保护',
+      invalidEmail: '邮箱格式无效', invalidPassword: '密码不能为空', loginFailed: '登录失败。请检查您的凭据。',
       loginBtn: '登录', logoutBtn: '退出'
     }
   }[lang];
@@ -1175,18 +1181,18 @@ export default function App() {
           <PublicCatalog lang={lang} theme={theme} mroRecords={mroRecords} />
 
           <AuthModal open={loginModalOpen} onClose={() => setLoginModalOpen(false)}
-                       onAuth={(dept, email) => { 
+                       onAuth={(dept, email, user) => {
                          setAuthTransition('login');
                          setTimeout(() => {
-                           setIsAuthenticated(true); 
-                           setActiveDept(dept); 
+                           setIsAuthenticated(true);
+                           setActiveDept(dept);
                            setCurrentUser(email);
-                           writeSession({ isLoggedIn: true, currentUser: email, currentDept: dept, activeTab: 'mro' });
+                           setAuthUser(user ?? null);
+                           writeSession({ isLoggedIn: true, currentUser: email, currentDept: dept, activeTab: 'mro', authUser: user });
                            setLoginModalOpen(false);
                            setAuthTransition(null);
                          }, 800);
-                       }} t={authT} theme={theme} />
-
+                       }} t={authT} theme={theme} />\n
           {authTransition && (
             <div className="fixed inset-0 z-[80] flex items-center justify-center glass-modal-backdrop">
               <SquareLoader label={authTransition === 'login' ? t.authLoadingLogin : t.authLoadingLogout} />
@@ -1279,16 +1285,18 @@ export default function App() {
 
                   {/* Logout button - always at far right */}
                   <button
-                    onClick={() => {
-                      setAuthTransition('logout');
-                      setTimeout(() => {
-                        setIsAuthenticated(false);
-                        setSelectedId(null);
-                        setLoginModalOpen(false);
-                        clearSession();
-                        setAuthTransition(null);
-                      }, 700);
-                    }}
+                      onClick={() => {
+                        setAuthTransition('logout');
+                        setTimeout(() => {
+                          setIsAuthenticated(false);
+                          setSelectedId(null);
+                          setLoginModalOpen(false);
+                          clearSession();
+                          setAuthToken('');
+                          setServerTime('');
+                          setAuthTransition(null);
+                        }, 700);
+                      }}
                     className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors backdrop-blur-md shadow-sm ${theme === 'light' ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 border-rose-400/50' : 'bg-rose-500/25 hover:bg-rose-500/35 text-rose-200 border-rose-400/35'}`}>
                     <LogOut size={14} /> {viewT.logoutBtn}
                   </button>
@@ -1374,6 +1382,8 @@ export default function App() {
                       setSelectedId(null);
                       setLoginModalOpen(false);
                       clearSession();
+                      setAuthToken('');
+                      setServerTime('');
                       setAuthTransition(null);
                     }, 700);
                   }}

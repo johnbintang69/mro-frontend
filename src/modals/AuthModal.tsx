@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { X, Eye, EyeOff } from 'lucide-react';
-import { DEPARTMENTS, type Department } from '../services/mroApi';
+import { X, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { DEPARTMENTS, type Department, mroApi, deptFromUser } from '../services/mroApi';
+import { USE_MOCK, type AuthUser } from '../services/env';
 import { CustomSelect } from '../components/CustomSelect';
 
 interface AuthModalProps {
   open: boolean;
   onClose: () => void;
-  onAuth: (dept: Department, email: string) => void;
+  onAuth: (dept: Department, email: string, user?: AuthUser) => void;
   t: {
     loginTitle: string;
     emailPlaceholder: string;
@@ -17,6 +18,7 @@ interface AuthModalProps {
     recaptcha: string;
     invalidEmail: string;
     invalidPassword: string;
+    loginFailed?: string;
   };
   theme: 'light' | 'dark';
 }
@@ -30,16 +32,35 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [demoDept, setDemoDept] = useState<Department>('IT');
   const [emailError, setEmailError] = useState(false);
   const [pwdError, setPwdError] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!open) return null;
 
-  const handleSignin = () => {
+  const handleSignin = async () => {
     const emailOk = /^\S+@\S+\.\S+$/.test(email);
     const pwdOk = password.length >= 1;
     setEmailError(!emailOk);
     setPwdError(!pwdOk);
-    if (emailOk && pwdOk) {
+    setApiError(null);
+    if (!emailOk || !pwdOk) return;
+
+    // Mock mode: role simulation dropdown is honored directly.
+    if (USE_MOCK) {
       onAuth(demoDept, email);
+      return;
+    }
+
+    // Real API: role comes solely from the backend response.
+    setIsSubmitting(true);
+    try {
+      const res = await mroApi.login(email, password);
+      const dept = deptFromUser(res.user);
+      onAuth(dept, res.user.email, res.user);
+    } catch (err: any) {
+      setApiError(err?.message || t.loginFailed || 'Login failed');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -83,6 +104,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {pwdError && <div className="text-[10px] text-red-600 mt-1">{t.invalidPassword}</div>}
         </div>
 
+        {/* Role simulation — only in mock (demo/offline) mode. Real API role
+            is derived from the backend response (rbac_role + dept_name). */}
+        {USE_MOCK && (
         <div>
           <label className="block text-[10px] font-bold uppercase mb-1.5 text-slate-700 dark:text-slate-200">{t.demoMode}</label>
           <CustomSelect
@@ -94,15 +118,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             placeholder={`${t.demoMode} (IT)`}
             triggerClassName="!rounded-xl !px-3 !py-2.5 !text-sm"
           />
+          {t.demoHint && <div className="text-[10px] mt-1" style={{ color: 'var(--color-text-secondary)' }}>{t.demoHint}</div>}
         </div>
+        )}
+
+        {apiError && (
+          <div className="rounded-lg border px-3 py-2 text-xs text-red-600 dark:text-red-300 border-red-400/40 bg-red-500/10"
+               role="alert">{apiError}</div>
+        )}
 
         <div className="text-center text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>
           {t.recaptcha}
         </div>
         </div>
         <div className="shrink-0 flex justify-end px-6 py-4 border-t border-slate-200/60 dark:border-white/10 bg-transparent">
-          <button type="button" onClick={handleSignin}
-                            className="w-full rounded-xl px-4 py-2.5 text-white text-sm font-bold transition-colors bg-sky-600 hover:bg-sky-700 disabled:opacity-50 disabled:cursor-not-allowed">{t.signin}</button>
+          <button type="button" onClick={handleSignin} disabled={isSubmitting}
+                            className="w-full rounded-xl px-4 py-2.5 text-white text-sm font-bold transition-colors bg-sky-600 hover:bg-sky-700 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2">
+            {isSubmitting && <Loader2 size={16} className="animate-spin" />}
+            {t.signin}
+          </button>
         </div>
       </div>
     </div>

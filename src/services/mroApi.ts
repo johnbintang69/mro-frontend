@@ -74,7 +74,81 @@ export interface MroRecord {
 }
 
 import masterItemsRawData from '../data/masterItemsDummy.json';
-import { USE_MOCK, API_BASE_URL } from './env';
+import { USE_MOCK, API_BASE_URL, postTx, setAuthToken, setServerTime,
+  type LoginResponse, type LoginResult, type AuthUser, TX } from './env';
+
+/* ===== RBAC role helpers (backend: user.rbac_role + user.dept_name) ===== */
+export type RbacRole = 'PMC_ADMIN' | 'NORMAL_USER' | string;
+
+/** PMC_ADMIN -> full PMC rights; NORMAL_USER in PMC -> read/limited. */
+export const isPmcAdmin = (role: RbacRole | null | undefined): boolean =>
+  (role || '').toUpperCase() === 'PMC_ADMIN';
+
+export const isNormalUser = (role: RbacRole | null | undefined): boolean =>
+  (role || '').toUpperCase() === 'NORMAL_USER';
+
+/**
+ * Derive the RBAC department string used across the UI from the API user.
+ * PMC_ADMIN maps to 'PMC' (the dept the existing permission checks look for);
+ * every other role falls back to dept_name (or department_id).
+ */
+export function deptFromUser(user: AuthUser | null | undefined): string {
+  if (!user) return 'IT';
+  if (isPmcAdmin(user.rbac_role)) return 'PMC';
+  const dept = (user.dept_name || user.department_id || '').trim();
+  if (!dept) return 'IT';
+  const upper = dept.toUpperCase();
+  return upper === 'ADMINISTRATOR' ? 'ADMIN ONLY' : upper;
+}
+
+/** Human-readable badge label for the logged-in user's role. */
+export function roleLabel(user: AuthUser | null | undefined, lang: 'ID' | 'EN' | 'CN'): string {
+  if (!user) return '';
+  if (isPmcAdmin(user.rbac_role)) {
+    return { ID: 'Admin PMC', EN: 'Admin PMC', CN: 'PMC 管理员' }[lang];
+  }
+  if (isNormalUser(user.rbac_role)) {
+    return { ID: 'PMC Normal User', EN: 'PMC Normal User', CN: 'PMC 普通用户' }[lang];
+  }
+  return user.rbac_role || user.dept_name || '';
+}
+
+/** Normalize a raw /tx item payload into the MasterItem row shape. */
+function mapTxItemToMasterItem(raw: any): MasterItem {
+  const itemNo = raw.item_no_src || raw.item_no || raw.itemNo || raw.code || '';
+  const nameEN = raw.item_desc || raw.item_desc_src || raw.nameEN || '';
+  const nameCN = raw.item_desc_src || raw.nameCN || '';
+  return {
+    code: itemNo,
+    item_no: itemNo,
+    item_no_src: raw.item_no_src,
+    category: raw.item_category || '',
+    item_category: raw.item_category || '',
+    uom: raw.base_unit || raw.base_unit_src || raw.uom || 'PCS',
+    availQty: 100,
+    warehouse: 'TMAI-001',
+    lots: ['LOT-' + itemNo + '-001'],
+    lotControlled: true,
+    initialStock: 100,
+    nameEN,
+    nameCN,
+    nameID: nameEN,
+    descriptionID: nameEN,
+    descriptionEN: nameEN,
+    descriptionCN: nameCN,
+    cn_uom: raw.base_unit_src,
+    en_uom: raw.base_unit,
+    item_type: raw.item_type,
+    inc_ref_target: raw.inc_ref_target,
+    insw_item_name: raw.insw_item_name,
+    uom_ref_target: raw.uom_ref_target,
+    is_active: true,
+    id: raw.id,
+    logged: raw.logged,
+    updated_at: raw.updated_at,
+  } as MasterItem;
+}
+
 
 const masterItemsRaw = masterItemsRawData as any[];
 
@@ -443,41 +517,77 @@ export const mroApi = {
    * Method: POST, URL: `${API_BASE_URL}/api/tx`
    * Body: { "tx_code": 1, "data": { "q": "<keyword>" } }
    */
+  async login(email: string, password: string): Promise<LoginResult> {
+    if (!USE_MOCK) {
+      const res = await postTx<LoginResponse>(TX.LOGIN, { email, password });
+      if (res.status !== 'OK') {
+        throw new Error(res.status || 'Login failed');
+      }
+      setAuthToken(res.token);
+      setServerTime(res.server_time);
+      return { token: res.token, serverTime: res.server_time, user: res.user };
+    }
+    // Mock logic
+    const mockUser: AuthUser = {
+      email,
+      name: 'Mock User',
+      department_id: 'PMC',
+      dept_name: 'PMC',
+      rbac_role: 'PMC_ADMIN',
+    };
+    const mockRes: LoginResult = {
+      token: 'mock-token',
+      serverTime: new Date().toISOString(),
+      user: mockUser,
+    };
+    setAuthToken(mockRes.token);
+    setServerTime(mockRes.serverTime);
+    return mockRes;
+  },
+
+  async checkItems(q: string, limit: number = 50): Promise<MasterItem[]> {
+    if (!USE_MOCK) {
+      const res = await postTx<{ data: any[] }>(TX.PMC_CHECK_ITEM, { q, limit });
+      return (res.data || []).map(mapTxItemToMasterItem);
+    }
+    return Object.values(MASTER_ITEMS).slice(0, limit);
+  },
+
+  async updateItem(data: {
+    id: number;
+    item_desc: string;
+    base_unit: string;
+    item_type: string;
+    logged: string;
+  }): Promise<MasterItem> {
+    if (!USE_MOCK) {
+      const res = await postTx<{ data: any }>(TX.PMC_UPDATE_ITEM, data);
+      return mapTxItemToMasterItem(res.data);
+    }
+    throw new Error('Mock update not implemented');
+  },
+
   async searchPublicCatalog(keyword: string, signal?: AbortSignal): Promise<any[]> {
-    // Normalize base so `${base}/api/tx` never becomes `/api/api/tx` when
-    // VITE_API_BASE_URL is configured as ".../api" or "/api".
-    const base = API_BASE_URL.replace(/\/api\/?$/i, '');
     if (!USE_MOCK) {
       try {
-        const res = await fetch(`${base}/api/tx`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tx_code: 1, data: { q: keyword } }),
-          signal,
-        });
-        if (!res.ok) throw new Error(`API Error: ${res.status}`);
-        const json = await res.json();
-        // Backend pattern: { success, data, error }
-        const rawList = json.data || json.result || json || [];
-        if (Array.isArray(rawList)) {
-          return rawList.map((raw: any) => ({
-            code: raw.material_no || raw.item_no || raw.itemNo || raw.code || '',
-            itemNo: raw.material_no || raw.item_no || raw.itemNo || raw.code || '',
-            nameEN: raw.item_desc || raw.nameEN || raw.descriptionEN || '',
-            nameCN: raw.item_desc_src || raw.nameCN || raw.descriptionCN || '',
-            nameID: raw.item_desc || raw.nameID || raw.descriptionID || '',
-            uom: raw.base_unit || raw.base_unit_src || raw.uom || 'PCS',
-            cn_uom: raw.base_unit_src || raw.cn_uom,
-            en_uom: raw.base_unit || raw.en_uom,
-            lotControlled: raw.lot_control === 1 || raw.lot_control === true || raw.lot_controlled === true,
-          }));
-        }
+        const res = await postTx<{ data: any[] }>(TX.PUBLIC_SEARCH, { q: keyword }, signal);
+        const rawList = res.data || [];
+        return rawList.map((raw: any) => ({
+          code: raw.item_no_src || raw.item_no || raw.itemNo || raw.code || '',
+          itemNo: raw.item_no_src || raw.item_no || raw.itemNo || raw.code || '',
+          nameEN: raw.item_desc || raw.item_desc_src || raw.nameEN || '',
+          nameCN: raw.item_desc_src || raw.nameCN || '',
+          nameID: raw.item_desc || raw.nameID || raw.descriptionID || '',
+          uom: raw.base_unit || raw.base_unit_src || raw.uom || 'PCS',
+          cn_uom: raw.base_unit_src || raw.cn_uom,
+          en_uom: raw.base_unit || raw.en_uom,
+          lotControlled: raw.lot_control === 1 || raw.lot_control === true || raw.lot_controlled === true,
+        }));
       } catch (err) {
         console.error('MRO API (Public Search) Error:', err);
-        throw err; // Let PublicCatalog handle the trilingual error message
+        throw err;
       }
     }
-    // Fallback: local mock search across current stored master items
     const master = this.getMasterItems();
     const q = (keyword || '').trim().toLowerCase();
     return Object.entries(master)
@@ -499,6 +609,7 @@ export const mroApi = {
         lotControlled: item.lotControlled,
       }));
   },
+
 };
 
 export default mroApi;
