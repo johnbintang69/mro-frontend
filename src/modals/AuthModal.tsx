@@ -54,11 +54,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     // Real API: role comes solely from the backend response.
     setIsSubmitting(true);
     try {
-      const res = await mroApi.login(email, password);
-      const dept = deptFromUser(res.user);
-      onAuth(dept, res.user.email, res.user);
+    const res = await mroApi.login(email, password);
+      sessionStorage.setItem('mro-auth-token', res.token);
+      onAuth(deptFromUser(res.user), res.user.email, res.user);
     } catch (err: any) {
-      setApiError(err?.message || t.loginFailed || 'Login failed');
+      // Tampilkan error API jika VITE_USE_MOCK=false
+      setApiError(err?.message || 'Login failed');
     } finally {
       setIsSubmitting(false);
     }

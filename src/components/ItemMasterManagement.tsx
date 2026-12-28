@@ -6,6 +6,7 @@ import { PaginationToolbar } from './PaginationToolbar';
 import { TableLoadingRow } from './TableLoadingRow';
 import { CustomSelect } from './CustomSelect';
 import { mroApi } from '../services/mroApi';
+import { USE_MOCK } from '../services/env';
 import MASTER_SEED from '../data/masterItemsDummy.json';
 import { translateCnToEn, hasUntranslatedCjk } from '../data/cnEnDictionary';
 import { mapToStandardUom, mapEnToStandardCn, UOM_OPTIONS } from '../data/uomReference';
@@ -25,15 +26,44 @@ interface MasterItemRow {
   item_category: string;
   hs_code: string;
   is_active: boolean;
+  uom_ref_target?: string;
+  item_type?: string;
+  inc_ref_target?: string;
+  insw_item_name?: string;
 }
 
 interface ItemMasterManagementProps {
   lang: 'ID' | 'EN' | 'CN';
   theme: 'light' | 'dark';
   currentDept: string;
+  currentUser?: string;
+  rbacRole?: string;
 }
 
 const STORAGE_KEY = 'mro-master-items-v13';
+
+/** Strip CR/LF artefacts that the backend ships inside item_desc strings. */
+const cleanText = (s: unknown): string =>
+  typeof s === 'string' ? s.replace(/[\r\n]+/g, ' ').trim() : '';
+
+/** Map a tx_code 30/35 row (backend shape) into the table row shape. */
+const mapApiRow = (raw: any): MasterItemRow => ({
+  id: Number(raw?.id),
+  item_no: cleanText(raw?.item_no_src) || cleanText(raw?.item_no),
+  item_no_src: cleanText(raw?.item_no_src),
+  en_desc: cleanText(raw?.item_desc),
+  cn_desc: cleanText(raw?.item_desc_src),
+  en_uom: cleanText(raw?.base_unit),
+  cn_uom: cleanText(raw?.base_unit_src),
+  uom_ref_target: cleanText(raw?.uom_ref_target),
+  item_type: cleanText(raw?.item_type),
+  inc_ref_target: cleanText(raw?.inc_ref_target),
+  insw_item_name: cleanText(raw?.insw_item_name),
+  erp_category: cleanText(raw?.erp_category),
+  item_category: cleanText(raw?.item_category),
+  hs_code: cleanText(raw?.hs_code),
+  is_active: raw?.is_active !== false,
+});
 
 /* MRO + full 15 ERP category scope (per spec) */
 const MRO_ERP_CATS = new Set(ERP_CATEGORIES);
@@ -62,30 +92,8 @@ const isComplete = (r: MasterItemRow) => {
   return enDesc && enUom && (hasCategory || hasErpCat);
 };
 
-export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang, theme, currentDept }) => {
-const [items, setItems] = useState<MasterItemRow[]>(() => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      // Validate cached rows are MRO-scope (v5 schema) and not old full-seed cache
-      if (Array.isArray(parsed) && parsed.length > 0
-        && typeof parsed[0]?.en_desc === 'string'
-        && parsed.every((r: MasterItemRow) => r.erp_category === '' || MRO_ERP_CATS.has(r.erp_category))) {
-        return parsed as MasterItemRow[];
-      }
-    }
-  } catch { /* fall through to seed */ }
-  return SEED.map(r => ({ ...r }));
-});
-
-  useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); } catch { /* quota */ }
-    // Notify all other views in real time when master data changes
-    try { window.dispatchEvent(new Event('mro-master-updated')); } catch { /* ignore */ }
-    try { window.dispatchEvent(new CustomEvent('mro-master-items-updated')); } catch { /* ignore */ }
-  }, [items]);
-
+export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang, theme, currentDept, currentUser, rbacRole }) => {
+  const [items, setItems] = useState<MasterItemRow[]>([]);
   const [query, setQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -98,11 +106,78 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
   const [editForm, setEditForm] = useState<MasterItemRow | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  /* ===== RBAC: PMC hanya UPDATE; Admin juga boleh tambah/hapus; Guest read-only ===== */
+  const isDarkMode = theme === 'dark';
+
+  const triggerLoading = () => {
+    setIsLoading(true);
+    window.setTimeout(() => setIsLoading(false), 250);
+  };
+  const resetPage = () => setCurrentPage(1);
+
+  /* ===== RBAC ===== */
   const isAdminOnly = currentDept === 'ADMIN ONLY';
-  const canUpdate = currentDept === 'PMC' || isAdminOnly;
+  const canUpdate = (currentDept === 'PMC' || isAdminOnly) && (rbacRole === 'PMC_ADMIN' || isAdminOnly);
   const canCreate = isAdminOnly;
   const canDelete = isAdminOnly;
+
+  /* ===== Fetch Real Data ===== */
+  useEffect(() => {
+    const fetchData = async () => {
+      if (USE_MOCK) {
+        // Fallback to seed for mock mode
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : SEED;
+        setItems(parsed.map((r: any) => ({ ...r, en_desc: r.en_desc || r.nameEN || '' })));
+        return;
+      }
+
+      setIsLoading(true);
+      try {
+        const res = await mroApi.checkItems(query, 1000); // Fetch large batch for client-side filter/page
+        setItems(res.map(mapApiRow));
+      } catch (err) {
+        setToast('Failed to fetch master items from API');
+        console.error(err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchData();
+  }, [query, USE_MOCK]);
+
+  /* ===== Save Update (tx_code: 35) ===== */
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editForm) return;
+    setIsSubmitting(true);
+
+    try {
+      if (!USE_MOCK) {
+        const payload = {
+          id: Number(editForm.id),
+          item_desc: editForm.en_desc,
+          base_unit: editForm.en_uom,
+          item_type: editForm.item_type || '',
+          logged: currentUser || 'Unknown User'
+        };
+        const updated = await mroApi.updateItem(payload);
+        const newRow = mapApiRow(updated);
+        setItems(prev => prev.map(r => r.id === newRow.id ? newRow : r));
+        setToast('Item updated successfully');
+      } else {
+        // Mock update
+        setItems(prev => prev.map(r => r.id === editForm.id ? { ...editForm } : r));
+        setToast('Mock update successful');
+      }
+      setIsEditOpen(false);
+      setEditForm(null);
+      setSelectedRowId(null);
+    } catch (err) {
+      setToast('Update failed: ' + (err as Error).message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const filteredItems = useMemo(() => {
     const q = query.toLowerCase().trim();
@@ -123,40 +198,13 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
   const endRow = Math.min(safePage * pageSize, filteredItems.length);
   const pagedResults = filteredItems.slice((safePage - 1) * pageSize, safePage * pageSize);
 
-  const triggerLoading = () => {
-    setIsLoading(true);
-    window.setTimeout(() => setIsLoading(false), 250);
-  };
-  const resetPage = () => setCurrentPage(1);
-
   const handleOpenEdit = (row: MasterItemRow) => {
     setEditForm({ ...row });
     setIsEditOpen(true);
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editForm) return;
-    setIsSubmitting(true);
-    window.setTimeout(() => {
-      setItems(prev => prev.map(r => r.id === editForm.id
-        ? {
-            ...editForm,
-            // UPPERCASE marker: data yang sudah disimpan/diverifikasi PMC tampil kapital semua.
-            en_desc: (editForm.en_desc || '').toUpperCase().trim(),
-            cn_desc: (editForm.cn_desc || '').toUpperCase().trim(),
-            en_uom: (editForm.en_uom || '').toUpperCase().trim(),
-            cn_uom: (editForm.cn_uom || '').trim(),
-            hs_code: (editForm.hs_code || '').toUpperCase().trim(),
-            item_category: editForm.erp_category ? (mapErpToItemCategory(editForm.erp_category) || editForm.item_category) : '',
-          }
-        : r));
-      setIsSubmitting(false);
-      setIsEditOpen(false);
-      setEditForm(null);
-      setSelectedRowId(null);
-    }, 250);
-  };
+  // ... (rest of component)
+
 
   const onErpChange = (val: string) => {
     if (!editForm) return;

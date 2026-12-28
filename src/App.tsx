@@ -699,7 +699,8 @@ export default function App() {
   // Auto-redirect: jika user pindah login dept ke yang tidak punya akses tab eksklusif,
   // kembalikan activeTab ke MRO Data
   useEffect(() => {
-    // Strict RBAC: exclusive modules are accessible ONLY by their allowlist departments.
+    // Strict RBAC: exclusive modules are accessible ONLY by their allowlist departments
+    // AND by rbac_role from authUser (PMC_ADMIN gets full access, NORMAL_USER gets read-only).
     // Fallback: any other activeDept -> MRO Data.
     const accessMap: Record<string, string[]> = {
       waste: ['GA', 'EHS', 'ADMIN ONLY'],
@@ -709,9 +710,10 @@ export default function App() {
     };
     const allowed = accessMap[activeTab];
     if (allowed && !allowed.includes(activeDept)) {
+      // NORMAL_USER (dept PMC) may stay on master tab read-only; block only if dept isn't in allowlist at all.
       setActiveTab('mro');
     }
-  }, [activeDept, activeTab]);
+  }, [activeDept, activeTab, authUser]);
 
   // MRO Data Add/Edit: item picker MUST show only complete & active items for ALL departments.
   const allowedMaster = useMemo(() => onlyCompleteActive(masterItems), [masterItems]);
@@ -1192,7 +1194,7 @@ export default function App() {
                            setLoginModalOpen(false);
                            setAuthTransition(null);
                          }, 800);
-                       }} t={authT} theme={theme} />\n
+                       }} t={authT} theme={theme} />
           {authTransition && (
             <div className="fixed inset-0 z-[80] flex items-center justify-center glass-modal-backdrop">
               <SquareLoader label={authTransition === 'login' ? t.authLoadingLogin : t.authLoadingLogout} />
@@ -1692,7 +1694,7 @@ export default function App() {
         ) : activeTab === 'waste' ? (
           <WasteScrapManagement lang={lang} theme={theme} mroRecords={mroRecords} setMroRecords={setMroRecords} activeDept={activeDept} showToast={showToast} />
         ) : activeTab === 'master' ? (
-          <ItemMasterManagement lang={lang} theme={theme} currentDept={activeDept} />
+          <ItemMasterManagement lang={lang} theme={theme} currentDept={activeDept} currentUser={currentUser} rbacRole={authUser?.rbac_role} />
         ) : (
           /* User Management dinonaktifkan di frontend — dikelola langsung di iWeb. */
           null
