@@ -9,8 +9,8 @@ export const USE_MOCK: boolean = import.meta.env.VITE_USE_MOCK === 'true';
 /** Root of the real backend, e.g. http://10.199.2.42:5151/api (only used when USE_MOCK === false). */
 export const API_ROOT: string = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
 
-/** Transaction endpoint. Every call is a single POST with a `tx_code`. */
-export const API_BASE_URL: string = `${API_ROOT}/tx`;
+/** Base URL for the real API. postTx() appends `/tx`. Kept as base (no `/tx`) so the `/api` path is never stripped. */
+export const API_BASE_URL: string = API_ROOT;
 
 /** Google reCAPTCHA v3 public site key. */
 export const RECAPTCHA_SITE_KEY: string = import.meta.env.VITE_RECAPTCHA_SITE_KEY || '';
@@ -83,6 +83,8 @@ export function setServerTime(serverTime: string) {
 /**
  * Single POST helper for the transaction endpoint.
  * Body: { tx_code, data } — adds the bearer token when one is stored.
+ * URL is built with plain string concat (`${base.replace(/\/+$/, '')}/tx`) so the
+ * `/api` path segment is never resolved away like `new URL('/tx', base)` would.
  */
 export async function postTx<T = any>(
   txCode: number,
@@ -90,7 +92,8 @@ export async function postTx<T = any>(
   signal?: AbortSignal,
 ): Promise<T> {
   const token = getAuthToken();
-  const res = await fetch(API_BASE_URL, {
+  const url = `${API_BASE_URL.replace(/\/+$/, '')}/tx`;
+  const res = await fetch(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
