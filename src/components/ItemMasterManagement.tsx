@@ -9,7 +9,7 @@ import { mroApi } from '../services/mroApi';
 import { USE_MOCK } from '../services/env';
 import MASTER_SEED from '../data/masterItemsDummy.json';
 import { translateCnToEn, hasUntranslatedCjk } from '../data/cnEnDictionary';
-import { mapToStandardUom, mapEnToStandardCn, UOM_OPTIONS } from '../data/uomReference';
+import { mapToStandardBaseUnit, mapStandardToCn, UOM_OPTIONS } from '../data/uomReference';
 import { mapErpToItemCategory, ERP_TO_ITEM_CATEGORY, ERP_CATEGORIES, ITEM_CATEGORY_LABELS } from '../data/itemCategoryReference';
 
 /* ERP_CATEGORIES & ITEM_CATEGORY_LABELS imported from itemCategoryReference.ts */
@@ -194,8 +194,8 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
         const payload = {
           id: itemId,
           item_desc: editForm.en_desc,
-          base_unit: editForm.en_uom,
-          item_type: editForm.erp_category || '',  // kirim ERP name, bukan IC code
+          base_unit: mapToStandardBaseUnit(editForm.en_uom),
+          item_type: editForm.erp_category || '',
           logged: currentUser || 'Unknown User'
         };
 
@@ -676,7 +676,7 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
                           }
                           // Bidirectional: if CN filled, map to EN; else if EN filled, map to CN
                           if (cn) {
-                            const mappedEn = mapToStandardUom(cn);
+                            const mappedEn = mapToStandardBaseUnit(cn);
                             if (mappedEn && mappedEn !== en) {
                               setEditForm({ ...editForm, en_uom: mappedEn });
                               showToast(t.mapSuccess);
@@ -685,7 +685,7 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
                             }
                           } else if (en) {
                             // Reverse map EN -> CN using standard reference
-                            const cnMap = mapEnToStandardCn(en);
+                            const cnMap = mapStandardToCn(en);
                             if (cnMap && cnMap !== cn) {
                               setEditForm({ ...editForm, cn_uom: cnMap });
                               showToast(t.mapSuccess);
