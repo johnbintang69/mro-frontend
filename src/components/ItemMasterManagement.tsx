@@ -54,14 +54,16 @@ const isBlankValue = (v?: string | null) => {
 
 /** Map a tx_code 30/35 row (MasterItem shape from mroApi.checkItems) into the table row shape. */
 const mapApiRow = (raw: any): MasterItemRow => {
-  const erpCat = cleanText(raw?.item_type) || cleanText(raw?.erp_category);
   // Backend item_type is an ERP category NAME ("Machine and Equipment"), not an IC code.
   // Translate it to the IC code the table/ITEM_CATEGORY_LABELS expects; fall back to
   // an already-valid IC code if the backend ever sends one directly.
+  // "-" / "—" / "null" / kosong = belum diisi -> jangan biarkan tersimpan sebagai "-".
+  const erpCat = cleanText(raw?.item_type) || cleanText(raw?.erp_category);
+  const erpCatClean = isBlankValue(erpCat) ? '' : erpCat;
   const rawCat = cleanText(raw?.item_category);
   const icCode = (rawCat && ITEM_CATEGORY_LABELS[rawCat])
     ? rawCat
-    : (mapErpToItemCategory(erpCat) || (rawCat && /^IC\d$/.test(rawCat) ? rawCat : ''));
+    : (mapErpToItemCategory(erpCatClean) || (rawCat && /^IC\d$/.test(rawCat) ? rawCat : ''));
   return {
     id: Number(raw?.id),
     item_no: cleanText(raw?.item_no) || cleanText(raw?.item_no_src),
@@ -71,10 +73,10 @@ const mapApiRow = (raw: any): MasterItemRow => {
     en_uom: cleanText(raw?.en_uom),
     cn_uom: cleanText(raw?.cn_uom),
     uom_ref_target: cleanText(raw?.uom_ref_target),
-    item_type: erpCat,
+    item_type: erpCatClean,
     inc_ref_target: cleanText(raw?.inc_ref_target),
     insw_item_name: cleanText(raw?.insw_item_name),
-    erp_category: erpCat,
+    erp_category: erpCatClean,
     item_category: icCode,
     hs_code: cleanText(raw?.hs_code),
     is_active: raw?.is_active !== false,
@@ -173,6 +175,14 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
 
     try {
       if (!USE_MOCK) {
+        // Validasi: jika item_type (erp_category) kosong atau "-" jangan submit
+        const itemType = editForm.erp_category || '';
+        if (!itemType || isBlankValue(itemType)) {
+          setToast('Pilih kategori ERP Category terlebih dahulu sebelum menyimpan');
+          setIsSubmitting(false);
+          return;
+        }
+
         // Validate id
         const itemId = Number(editForm.id);
         if (!itemId || isNaN(itemId)) {
@@ -234,7 +244,9 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
   const pagedResults = filteredItems.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const handleOpenEdit = (row: MasterItemRow) => {
-    setEditForm({ ...row });
+    // Pastikan erp_category bersih saat buka modal
+    const cleanErp = isBlankValue(row.erp_category) ? '' : row.erp_category;
+    setEditForm({ ...row, erp_category: cleanErp });
     setIsEditOpen(true);
   };
 
