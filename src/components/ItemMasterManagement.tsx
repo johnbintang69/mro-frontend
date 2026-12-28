@@ -173,14 +173,27 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
 
     try {
       if (!USE_MOCK) {
+        // Validate id
+        const itemId = Number(editForm.id);
+        if (!itemId || isNaN(itemId)) {
+          throw new Error('Invalid item ID: ' + editForm.id);
+        }
+
+        // Backend expects item_type as ERP category NAME (e.g. \"Machine and Equipment\"),
+        // NOT IC code. Use erp_category which holds the ERP name.
         const payload = {
-          id: Number(editForm.id),
+          id: itemId,
           item_desc: editForm.en_desc,
           base_unit: editForm.en_uom,
-          item_type: editForm.item_type || '',
+          item_type: editForm.erp_category || '',  // kirim ERP name, bukan IC code
           logged: currentUser || 'Unknown User'
         };
+
+        console.debug('[ItemMaster] Sending update payload:', JSON.stringify(payload, null, 2));
+
         const updated = await mroApi.updateItem(payload);
+        console.debug('[ItemMaster] Update response:', updated);
+
         const newRow = mapApiRow(updated);
         setItems(prev => prev.map(r => r.id === newRow.id ? newRow : r));
         setToast('Item updated successfully');
@@ -193,6 +206,7 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
       setEditForm(null);
       setSelectedRowId(null);
     } catch (err) {
+      console.error('[ItemMaster] Update error:', err);
       setToast('Update failed: ' + (err as Error).message);
     } finally {
       setIsSubmitting(false);

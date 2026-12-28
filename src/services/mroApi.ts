@@ -564,8 +564,19 @@ export const mroApi = {
     logged: string;
   }): Promise<MasterItem> {
     if (!USE_MOCK) {
-      const res = await postTx<{ data: any }>(TX.PMC_UPDATE_ITEM, data);
-      return mapTxItemToMasterItem(res.data);
+      console.debug('[MRO API] updateItem() calling tx_code 35 with payload:', JSON.stringify(data, null, 2));
+      try {
+        const res = await postTx<{ data: any }>(TX.PMC_UPDATE_ITEM, data);
+        console.debug('[MRO API] updateItem() success:', res);
+        return mapTxItemToMasterItem(res.data);
+      } catch (err) {
+        console.error('[MRO API] updateItem() failed:', err);
+        // Try to extract detailed error message from backend if available
+        if (err instanceof Error && err.message.includes('400')) {
+          console.error('[MRO API] Backend returned 400 Bad Request. Check DevTools Network tab for full response body.');
+        }
+        throw err;
+      }
     }
     throw new Error('Mock update not implemented');
   },
