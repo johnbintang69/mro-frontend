@@ -58,12 +58,12 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-base font-bold leading-tight">{title}</h3>
                 <button type="button" onClick={onCancel}
-                        className="shrink-0 p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer" aria-label="Close">
+                        className="shrink-0 p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer" aria-label="Close">
                   <X size={17} />
                 </button>
               </div>
               {description && (
-                <p className={`text-xs mt-1 leading-relaxed ${isDarkMode ? 'text-neutral-400' : 'text-slate-500'}`}>
+                <p className={`text-xs mt-1 leading-relaxed ${isDarkMode ? 'text-slate-300' : 'text-slate-500'}`}>
                   {description}
                 </p>
               )}
@@ -76,7 +76,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             }`}>
               {details.map((d, i) => (
                 <div key={i} className="flex items-start justify-between gap-4 text-xs">
-                  <span className={`shrink-0 font-semibold ${isDarkMode ? 'text-neutral-400' : 'text-slate-500'}`}>{d.label}</span>
+                  <span className={`shrink-0 font-semibold ${isDarkMode ? 'text-slate-300' : 'text-slate-500'}`}>{d.label}</span>
                   <span className="font-bold text-right break-all">{d.value}</span>
                 </div>
               ))}

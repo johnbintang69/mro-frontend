@@ -36,13 +36,12 @@
   --font-mono: JetBrains Mono, ui-monospace, SF Mono, monospace;
 }
 
-/* Dark mode - aktif saat [data-theme="dark"] */
 [data-theme="dark"] {
   --color-bg-page: #020617;
   --color-bg-card: #18181B;
   --color-border: #3F3F46;
   --color-text-primary: #F9FAFB;
-  --color-text-secondary: #71717A;
+  --color-text-secondary: #CBD5E1;
   --color-primary: #60A5FA;
   --color-primary-hover: #3B82F6;
   --color-primary-active: #2563EB;
@@ -52,7 +51,7 @@
   --color-warning: #FBBF24;
   --color-focus: #60A5FA;
   --color-disabled-bg: #52525B;
-  --color-disabled-text: #6B7280;
+  --color-disabled-text: #94A3B8;
   --color-hover-row: #3F3F46;
 }
 
@@ -222,6 +221,14 @@
     border-color: rgba(255, 255, 255, 0.20);
     color: #f1f5f9;
   }
+  [data-theme="dark"] .glass-input::placeholder {
+    color: #94a3b8;
+    opacity: 1;
+  }
+  .glass-input::placeholder {
+    color: #94a3b8;
+    opacity: 1;
+  }
   [data-theme="dark"] .glass-input:hover {
     background-color: rgba(255, 255, 255, 0.13);
   }
@@ -259,7 +266,7 @@
     color: #1e293b;
   }
   [data-theme="dark"] .glass-close-btn {
-    color: #a3a3a3;
+    color: #cbd5e1;
   }
   [data-theme="dark"] .glass-close-btn:hover {
     background-color: rgba(255, 255, 255, 0.10);
@@ -325,7 +332,7 @@
   background-color: rgba(255, 255, 255, 0.40);
 }
 [data-theme="dark"] .lang-toggle button:not(.active) {
-  color: rgba(226, 232, 240, 0.80);
+  color: #e2e8f0;
 }
 [data-theme="dark"] .lang-toggle button:not(.active):hover {
   background-color: rgba(255, 255, 255, 0.10);

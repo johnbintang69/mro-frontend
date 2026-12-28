@@ -17,7 +17,8 @@ import {
   Search,
   Lock,
   LogOut,
-  LogIn
+  LogIn,
+  Menu
 } from 'lucide-react';
 import { SearchX } from 'lucide-react';
 
@@ -537,13 +538,15 @@ export default function App() {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
-    const [isScrolled, setIsScrolled] = useState<boolean>(false); // NEW: scroll state for sticky header
+    const [isScrolled, setIsScrolled] = useState<boolean>(false); // scroll state for floating glass header (>=24px)
+    const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false); // <md dropdown menu
 
-  useEffect(() => {
-    const handleScroll = () => setIsScrolled(window.scrollY > 16);
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+    useEffect(() => {
+      const handleScroll = () => setIsScrolled(window.scrollY > 24);
+      handleScroll();
+      window.addEventListener('scroll', handleScroll, { passive: true });
+      return () => window.removeEventListener('scroll', handleScroll);
+    }, []);
 
   const triggerLoading = () => {
     setIsLoading(true);
@@ -1076,45 +1079,97 @@ export default function App() {
       <div className="min-h-screen p-6 pt-24 font-sans relative overflow-x-clip">
 
         <div className="max-w-[1440px] mx-auto space-y-4 relative z-10">
-          <header className={`fixed top-2 left-4 right-4 max-w-[1440px] mx-auto rounded-2xl flex flex-wrap items-center justify-between gap-4 transition-all duration-300 ease-out z-40 ${isScrolled ? 'px-4 py-2.5 scale-[0.985] glass-header-scrolled' : 'px-5 py-4 glass-header'}`}
+          <header className={`fixed z-40 transition-all duration-300 ease-out ${isScrolled
+            ? 'top-4 left-4 right-4 mx-auto max-w-[calc(100%-2rem)] md:max-w-3xl rounded-full px-4 py-2.5 glass-header-scrolled'
+            : 'top-2 left-4 right-4 max-w-[1440px] mx-auto rounded-2xl px-5 py-4 glass-header'}`}
                 style={{
                   color: 'var(--color-text-primary)'
                 }}>
-            <div className="flex items-center gap-4">
-              <button className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors glass-pill"
-                      style={{
-                        backgroundColor: isDarkMode ? undefined : 'var(--color-bg-page)',
-                        color: isDarkMode ? undefined : 'var(--color-text-primary)',
-                        border: '1px solid var(--color-border)'
-                      }}>
-                <ArrowLeft size={14} /> {t.backBtn}
-              </button>
-              <div className="border-l pl-4" style={{ borderColor: 'var(--color-border)' }}>
-                <h1 className="text-lg font-bold" style={{ color: 'var(--color-text-primary)' }}>{t.pageTitle}</h1>
-                <p className="text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>{t.pageSubtitle}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="lang-toggle h-9">
-                {(['ID', 'EN', 'CN'] as const).map(l => (
-                  <button
-                    key={l}
-                    onClick={() => setLang(l)}
-                    className={lang === l ? 'active' : 'inactive'}
-                  >
-                    {l}
-                  </button>
-                ))}
+            <div className="flex items-center justify-between gap-3 min-w-0">
+              <div className="flex items-center gap-4 min-w-0">
+                <button className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors glass-pill whitespace-nowrap"
+                        style={{
+                          backgroundColor: isDarkMode ? undefined : 'var(--color-bg-page)',
+                          color: isDarkMode ? undefined : 'var(--color-text-primary)',
+                          border: '1px solid var(--color-border)'
+                        }}>
+                  <ArrowLeft size={14} /> {t.backBtn}
+                </button>
+                <div className="md:border-l md:pl-4 min-w-0" style={{ borderColor: 'var(--color-border)' }}>
+                  <h1 className="text-base md:text-lg font-bold truncate" style={{ color: 'var(--color-text-primary)' }}>{t.pageTitle}</h1>
+                  <p className="text-[10px] truncate" style={{ color: 'var(--color-text-secondary)' }}>{t.pageSubtitle}</p>
+                </div>
               </div>
 
-              <ThemeDayNightSwitch isDarkMode={isDarkMode} onToggle={toggleTheme} />
+              {/* Desktop controls */}
+              <div className="hidden md:flex items-center gap-3 shrink-0">
+                <div className="lang-toggle h-9">
+                  {(['ID', 'EN', 'CN'] as const).map(l => (
+                    <button
+                      key={l}
+                      onClick={() => setLang(l)}
+                      className={lang === l ? 'active' : 'inactive'}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
 
-              <button
-                onClick={() => setLoginModalOpen(true)}
-                className="flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold text-white transition-colors bg-sky-500/85 border border-sky-400/50 backdrop-blur-md shadow-sm hover:bg-sky-600/90 dark:bg-sky-500/55 dark:border-sky-300/45 dark:hover:bg-sky-500/70">
-                <LogIn size={14} /> {viewT.loginBtn}
-              </button>
+                <ThemeDayNightSwitch isDarkMode={isDarkMode} onToggle={toggleTheme} />
+
+                <button
+                  onClick={() => setLoginModalOpen(true)}
+                  className="flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold text-white transition-colors bg-sky-500/85 border border-sky-400/50 backdrop-blur-md shadow-sm hover:bg-sky-600/90 dark:bg-sky-500/55 dark:border-sky-300/45 dark:hover:bg-sky-500/70">
+                  <LogIn size={14} /> {viewT.loginBtn}
+                </button>
+              </div>
+
+              {/* Mobile controls */}
+              <div className="flex md:hidden items-center gap-2 shrink-0">
+                <ThemeDayNightSwitch isDarkMode={isDarkMode} onToggle={toggleTheme} />
+                <button
+                  onClick={() => setMobileMenuOpen(o => !o)}
+                  aria-haspopup="true"
+                  aria-expanded={mobileMenuOpen}
+                  aria-label="Menu"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold glass-pill"
+                  style={{ border: '1px solid var(--color-border)' }}>
+                  {mobileMenuOpen ? <X size={14} /> : <Menu size={14} />} Menu
+                </button>
+              </div>
             </div>
+
+            {/* Mobile glass dropdown */}
+            {mobileMenuOpen && (
+              <div className="md:hidden mt-3 rounded-2xl p-3 space-y-3 glass-header-scrolled border"
+                   style={{ borderColor: 'var(--color-border)' }}>
+                <div className="lang-toggle h-9 w-full justify-center">
+                  {(['ID', 'EN', 'CN'] as const).map(l => (
+                    <button
+                      key={l}
+                      onClick={() => { setLang(l); setMobileMenuOpen(false); }}
+                      className={lang === l ? 'active' : 'inactive'}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-medium glass-pill"
+                  style={{
+                    backgroundColor: isDarkMode ? undefined : 'var(--color-bg-page)',
+                    color: 'var(--color-text-primary)',
+                    border: '1px solid var(--color-border)'
+                  }}>
+                  <ArrowLeft size={14} /> {t.backBtn}
+                </button>
+                <button
+                  onClick={() => { setLoginModalOpen(true); setMobileMenuOpen(false); }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-bold text-white transition-colors bg-sky-500/85 border border-sky-400/50 backdrop-blur-md shadow-sm hover:bg-sky-600/90">
+                  <LogIn size={14} /> {viewT.loginBtn}
+                </button>
+              </div>
+            )}
           </header>
 
           <PublicCatalog lang={lang} theme={theme} mroRecords={mroRecords} />
@@ -1147,42 +1202,146 @@ export default function App() {
 
       <div className="max-w-[1440px] mx-auto space-y-4 relative z-10">
         {/* Sub-header */}
-        <header className={`fixed top-2 left-4 right-4 max-w-[1440px] mx-auto rounded-2xl flex flex-wrap items-center justify-between gap-4 transition-all duration-300 ease-out z-40 ${isScrolled ? 'px-4 py-2.5 scale-[0.985] glass-header-scrolled' : 'px-5 py-4 glass-header'}`}
+        <header className={`fixed z-40 transition-all duration-300 ease-out ${isScrolled
+          ? 'top-4 left-4 right-4 mx-auto max-w-[calc(100%-2rem)] md:max-w-5xl rounded-full px-4 py-2.5 glass-header-scrolled'
+          : 'top-2 left-4 right-4 max-w-[1440px] mx-auto rounded-2xl px-5 py-4 glass-header'}`}
                 style={{
                   color: 'var(--color-text-primary)'
                 }}>
-          <div className="flex items-center gap-4">
-            <button className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors glass-pill"
-                    style={{
-                      backgroundColor: isDarkMode ? undefined : 'var(--color-bg-page)',
-                      color: isDarkMode ? undefined : 'var(--color-text-primary)',
-                      border: `1px solid var(--color-border)`
-                    }}>
-              <ArrowLeft size={14} /> {t.backBtn}
-            </button>
-            <div className="border-l pl-4" style={{ borderColor: 'var(--color-border)' }}>
-              <h1 className="text-lg font-bold flex items-center gap-2" style={{ color: 'var(--color-text-primary)' }}>
-                {t.pageTitle}
-                <span className="bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded font-mono text-[10px]">
-                  MRO-SERVICE v3.0
-                </span>
-              </h1>
-              <p className="text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>{t.pageSubtitle}</p>
+          <div className="flex items-center justify-between gap-3 min-w-0">
+            <div className="flex items-center gap-4 min-w-0">
+              <button className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors glass-pill whitespace-nowrap"
+                      style={{
+                        backgroundColor: isDarkMode ? undefined : 'var(--color-bg-page)',
+                        color: isDarkMode ? undefined : 'var(--color-text-primary)',
+                        border: `1px solid var(--color-border)`
+                      }}>
+                <ArrowLeft size={14} /> {t.backBtn}
+              </button>
+              <div className="md:border-l md:pl-4 min-w-0" style={{ borderColor: 'var(--color-border)' }}>
+                <h1 className="text-base md:text-lg font-bold flex items-center gap-2 min-w-0" style={{ color: 'var(--color-text-primary)' }}>
+                  <span className="truncate">{t.pageTitle}</span>
+                  <span className="hidden sm:inline bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded font-mono text-[10px] whitespace-nowrap">
+                    MRO-SERVICE v3.0
+                  </span>
+                </h1>
+                <p className="text-[10px] truncate" style={{ color: 'var(--color-text-secondary)' }}>{t.pageSubtitle}</p>
+              </div>
+            </div>
+
+            <div className="hidden md:flex items-center gap-3 shrink-0">
+              {isAuthenticated ? (
+                <>
+                  {USE_MOCK ? (
+                    <div className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs border glass-pill"
+                         style={{
+                           backgroundColor: isDarkMode ? undefined : 'var(--color-bg-page)',
+                           borderColor: isDarkMode ? undefined : 'var(--color-border)',
+                           color: isDarkMode ? undefined : 'var(--color-text-primary)'
+                         }}>
+                      <User size={14} style={{ color: 'var(--color-text-secondary)' }} />
+                      <span className="font-medium" style={{ color: 'var(--color-text-primary)' }}>{t.loginDept}</span>
+                      <CustomSelect
+                        value={activeDept}
+                        onChange={(val) => { setActiveDept(val as Department); setSelectedId(null); setCurrentPage(1); }}
+                        options={DEPARTMENTS.map(d => ({ value: d, label: d }))}
+                        className="!w-auto flex-1 min-w-0"
+                        triggerClassName="!bg-transparent !border-0 !px-0 !py-0 !text-xs font-bold font-mono !w-auto !min-w-0"
+                        triggerStyle={{ color: 'var(--color-primary)' }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs border glass-pill"
+                         style={{
+                           backgroundColor: isDarkMode ? undefined : 'var(--color-bg-page)',
+                           borderColor: isDarkMode ? undefined : 'var(--color-border)',
+                           color: isDarkMode ? undefined : 'var(--color-text-primary)'
+                         }}>
+                      <User size={14} style={{ color: 'var(--color-text-secondary)' }} />
+                      <span className="font-medium" style={{ color: 'var(--color-text-secondary)' }}>{t.deptReadOnly}</span>
+                      <span className="font-bold font-mono" style={{ color: 'var(--color-text-primary)' }}>{activeDept}</span>
+                    </div>
+                  )}
+                  <div className="lang-toggle h-9">
+                    {(['ID', 'EN', 'CN'] as const).map(l => (
+                      <button
+                        key={l}
+                        onClick={() => setLang(l)}
+                        className={lang === l ? 'active' : 'inactive'}
+                      >
+                        {l}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Light/Dark toggle */}
+                  <ThemeDayNightSwitch isDarkMode={isDarkMode} onToggle={toggleTheme} />
+
+                  {/* Logout button - always at far right */}
+                  <button
+                    onClick={() => {
+                      setAuthTransition('logout');
+                      setTimeout(() => {
+                        setIsAuthenticated(false);
+                        setSelectedId(null);
+                        setLoginModalOpen(false);
+                        clearSession();
+                        setAuthTransition(null);
+                      }, 700);
+                    }}
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors backdrop-blur-md shadow-sm ${theme === 'light' ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 border-rose-400/50' : 'bg-rose-500/25 hover:bg-rose-500/35 text-rose-200 border-rose-400/35'}`}>
+                    <LogOut size={14} /> {viewT.logoutBtn}
+                  </button>
+                </>
+              ) : (
+                <button
+                  onClick={() => setLoginModalOpen(true)}
+                  className="flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold text-white transition-colors bg-sky-500/85 border border-sky-400/50 backdrop-blur-md shadow-sm hover:bg-sky-600/90 dark:bg-sky-500/55 dark:border-sky-300/45 dark:hover:bg-sky-500/70">
+                  <LogIn size={14} /> {viewT.loginBtn}
+                </button>
+              )}
+            </div>
+
+            {/* Mobile controls */}
+            <div className="flex md:hidden items-center gap-2 shrink-0">
+              <ThemeDayNightSwitch isDarkMode={isDarkMode} onToggle={toggleTheme} />
+              <button
+                onClick={() => setMobileMenuOpen(o => !o)}
+                aria-haspopup="true"
+                aria-expanded={mobileMenuOpen}
+                aria-label="Menu"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold glass-pill"
+                style={{ border: '1px solid var(--color-border)' }}>
+                {mobileMenuOpen ? <X size={14} /> : <Menu size={14} />} Menu
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            {isAuthenticated ? (
-              <>
-                {USE_MOCK ? (
-                  <div className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs border glass-pill"
-                       style={{
-                         backgroundColor: isDarkMode ? undefined : 'var(--color-bg-page)',
-                         borderColor: isDarkMode ? undefined : 'var(--color-border)',
-                         color: isDarkMode ? undefined : 'var(--color-text-primary)'
-                       }}>
-                    <User size={14} style={{ color: 'var(--color-text-secondary)' }} />
-                    <span className="font-medium" style={{ color: 'var(--color-text-primary)' }}>{t.loginDept}</span>
+          {/* Mobile glass dropdown */}
+          {mobileMenuOpen && (
+            <div className="md:hidden mt-3 rounded-2xl p-3 space-y-3 glass-header-scrolled border"
+                 style={{ borderColor: 'var(--color-border)' }}>
+              <div className="lang-toggle h-9 w-full justify-center">
+                {(['ID', 'EN', 'CN'] as const).map(l => (
+                  <button
+                    key={l}
+                    onClick={() => { setLang(l); setMobileMenuOpen(false); }}
+                    className={lang === l ? 'active' : 'inactive'}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+              {isAuthenticated && (
+                <div className="flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs border glass-pill"
+                     style={{
+                       backgroundColor: isDarkMode ? undefined : 'var(--color-bg-page)',
+                       borderColor: isDarkMode ? undefined : 'var(--color-border)',
+                       color: isDarkMode ? undefined : 'var(--color-text-primary)'
+                     }}>
+                  <User size={14} style={{ color: 'var(--color-text-secondary)' }} />
+                  <span className="font-medium" style={{ color: 'var(--color-text-secondary)' }}>{USE_MOCK ? t.loginDept : t.deptReadOnly}</span>
+                  {USE_MOCK ? (
                     <CustomSelect
                       value={activeDept}
                       onChange={(val) => { setActiveDept(val as Department); setSelectedId(null); setCurrentPage(1); }}
@@ -1191,37 +1350,24 @@ export default function App() {
                       triggerClassName="!bg-transparent !border-0 !px-0 !py-0 !text-xs font-bold font-mono !w-auto !min-w-0"
                       triggerStyle={{ color: 'var(--color-primary)' }}
                     />
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs border glass-pill"
-                       style={{
-                         backgroundColor: isDarkMode ? undefined : 'var(--color-bg-page)',
-                         borderColor: isDarkMode ? undefined : 'var(--color-border)',
-                         color: isDarkMode ? undefined : 'var(--color-text-primary)'
-                       }}>
-                    <User size={14} style={{ color: 'var(--color-text-secondary)' }} />
-                    <span className="font-medium" style={{ color: 'var(--color-text-secondary)' }}>{t.deptReadOnly}</span>
+                  ) : (
                     <span className="font-bold font-mono" style={{ color: 'var(--color-text-primary)' }}>{activeDept}</span>
-                  </div>
-                )}
-                <div className="lang-toggle h-9">
-                  {(['ID', 'EN', 'CN'] as const).map(l => (
-                    <button
-                      key={l}
-                      onClick={() => setLang(l)}
-                      className={lang === l ? 'active' : 'inactive'}
-                    >
-                      {l}
-                    </button>
-                  ))}
+                  )}
                 </div>
-
-                {/* Light/Dark toggle */}
-                <ThemeDayNightSwitch isDarkMode={isDarkMode} onToggle={toggleTheme} />
-
-                {/* Logout button - always at far right */}
+              )}
+              <button
+                className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-medium glass-pill"
+                style={{
+                  backgroundColor: isDarkMode ? undefined : 'var(--color-bg-page)',
+                  color: 'var(--color-text-primary)',
+                  border: '1px solid var(--color-border)'
+                }}>
+                <ArrowLeft size={14} /> {t.backBtn}
+              </button>
+              {isAuthenticated ? (
                 <button
                   onClick={() => {
+                    setMobileMenuOpen(false);
                     setAuthTransition('logout');
                     setTimeout(() => {
                       setIsAuthenticated(false);
@@ -1231,18 +1377,18 @@ export default function App() {
                       setAuthTransition(null);
                     }, 700);
                   }}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors backdrop-blur-md shadow-sm ${theme === 'light' ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 border-rose-400/50' : 'bg-rose-500/25 hover:bg-rose-500/35 text-rose-200 border-rose-400/35'}`}>
+                  className={`w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border text-xs font-bold transition-colors ${theme === 'light' ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 border-rose-400/50' : 'bg-rose-500/25 hover:bg-rose-500/35 text-rose-200 border-rose-400/35'}`}>
                   <LogOut size={14} /> {viewT.logoutBtn}
                 </button>
-              </>
-            ) : (
-              <button
-                onClick={() => setLoginModalOpen(true)}
-                className="flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold text-white transition-colors bg-sky-500/85 border border-sky-400/50 backdrop-blur-md shadow-sm hover:bg-sky-600/90 dark:bg-sky-500/55 dark:border-sky-300/45 dark:hover:bg-sky-500/70">
-                <LogIn size={14} /> {viewT.loginBtn}
-              </button>
-            )}
-          </div>
+              ) : (
+                <button
+                  onClick={() => { setLoginModalOpen(true); setMobileMenuOpen(false); }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-bold text-white transition-colors bg-sky-500/85 border border-sky-400/50 backdrop-blur-md shadow-sm hover:bg-sky-600/90">
+                  <LogIn size={14} /> {viewT.loginBtn}
+                </button>
+              )}
+            </div>
+          )}
         </header>
 
         {/* Navigation Tabs (RBAC) - only when authenticated */}
@@ -1518,7 +1664,7 @@ export default function App() {
                           <SearchX size={22} />
                         </div>
                         <span className="text-sm font-medium text-slate-700 dark:text-neutral-200">{t.noData} <strong>{activeDept}</strong>.</span>
-                        <span className="text-xs text-slate-500 dark:text-neutral-400">{t.noDataSuggestion}</span>
+                        <span className="text-xs text-slate-500 dark:text-slate-300">{t.noDataSuggestion}</span>
                         <button onClick={handleResetFilter}
                                 className="mt-2 inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1f314f] transition-colors">
                           <History size={13} /> {t.btnReset}
@@ -1550,7 +1696,7 @@ export default function App() {
              style={{ color: 'var(--color-text-primary)' }}>
           <div className="shrink-0 flex items-center justify-between gap-2 px-6 py-4 border-b border-slate-200/60 dark:border-white/10">
                       <h2 className="text-lg font-bold">{t.addTitle}</h2>
-                      <button type="button" onClick={() => setIsAddModalOpen(false)} className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer"><X size={20} /></button>
+                      <button type="button" onClick={() => setIsAddModalOpen(false)} className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer"><X size={20} /></button>
                     </div>
           <div className="flex-1 overflow-y-auto px-6 py-4">
           <p className="text-[10px] mb-4" style={{ color: 'var(--color-text-secondary)' }}>{t.addDesc}</p>
@@ -1627,7 +1773,7 @@ export default function App() {
           {currentMasterItem && (
             <div className={`rounded-lg p-3 mb-4 grid grid-cols-3 gap-4 text-[10px] border ${isDarkMode ? 'bg-white/[0.95] border-white/15' : 'bg-white border-slate-200'}`}>
               <div>
-                <div className="font-bold uppercase text-[9px] text-slate-600 dark:text-neutral-400">{t.itemCategory}</div>
+                <div className="font-bold uppercase text-[9px] text-slate-600 dark:text-slate-300">{t.itemCategory}</div>
                 <div className="flex flex-col leading-tight mt-0.5">
                   {(() => {
                     const code = currentMasterItem.item_category || (typeof currentMasterItem.category === 'string' && currentMasterItem.category.startsWith('IC') ? currentMasterItem.category : '');
@@ -1636,7 +1782,7 @@ export default function App() {
                       return (
                         <>
                           <span className="font-mono text-sm font-medium text-emerald-700 dark:text-emerald-400">{cat.ref} - {cat.EN}</span>
-                          <span className="text-[10px] text-slate-600 dark:text-neutral-400">{cat.CN}</span>
+                          <span className="text-[10px] text-slate-600 dark:text-slate-300">{cat.CN}</span>
                         </>
                       );
                     }
@@ -1645,7 +1791,7 @@ export default function App() {
                 </div>
               </div>
               <div>
-                <div className="font-bold uppercase text-[9px] text-slate-600 dark:text-neutral-400">{t.uom}</div>
+                <div className="font-bold uppercase text-[9px] text-slate-600 dark:text-slate-300">{t.uom}</div>
                 <div className="font-mono text-sm font-medium mt-0.5 text-emerald-700 dark:text-emerald-400">
                   {(() => {
                     const cn = currentMasterItem.cn_uom || '';
@@ -1656,7 +1802,7 @@ export default function App() {
                 </div>
               </div>
               <div>
-                <div className="font-bold uppercase text-[9px] text-slate-600 dark:text-neutral-400">{t.availableQty}</div>
+                <div className="font-bold uppercase text-[9px] text-slate-600 dark:text-slate-300">{t.availableQty}</div>
                 <div className="font-mono text-sm font-bold mt-0.5 text-emerald-700 dark:text-emerald-400">{addAvailableQty}</div>
               </div>
             </div>
@@ -1680,7 +1826,7 @@ export default function App() {
                 <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
                   {issuedRows.map((row, idx) => (
                     <tr key={row.id}>
-                    <td className={`sticky left-0 z-10 px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500 ${isDarkMode ? 'bg-white/03' : 'bg-white/25'}`}>{idx + 1}</td>
+                    <td className={`sticky left-0 z-10 px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500 dark:text-slate-300 ${isDarkMode ? 'bg-white/03' : 'bg-white/25'}`}>{idx + 1}</td>
                       <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle min-w-[180px]">
                         <CustomSelect
                           value={row.applicant}
@@ -1824,7 +1970,7 @@ export default function App() {
              style={{ color: 'var(--color-text-primary)' }}>
           <div className="shrink-0 flex items-center justify-between gap-2 px-6 py-4 border-b border-slate-200/60 dark:border-white/10">
                       <h2 className="text-lg font-bold">{t.editTitle}</h2>
-                      <button onClick={() => setIsEditModalOpen(false)} className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer"><X size={20} /></button>
+                      <button onClick={() => setIsEditModalOpen(false)} className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer"><X size={20} /></button>
                     </div>
 
           <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">

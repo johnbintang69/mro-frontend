@@ -241,11 +241,11 @@ export const UserManagement: React.FC<UserManagementProps> = ({ lang, theme, cur
                 <tr>
                   <td colSpan={6} className="px-4 py-12">
                     <div className="flex flex-col items-center justify-center gap-2 text-center">
-                      <div className="w-12 h-12 rounded-full bg-slate-100/70 dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/15 flex items-center justify-center text-slate-400 dark:text-neutral-500">
+                      <div className="w-12 h-12 rounded-full bg-slate-100/70 dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/15 flex items-center justify-center text-slate-400 dark:text-slate-300">
                         <SearchX size={22} />
                       </div>
                       <span className="text-sm font-medium text-slate-700 dark:text-neutral-200">{lang === 'ID' ? 'Pengguna tidak ditemukan' : lang === 'CN' ? '未找到用户' : 'No users found'}</span>
-                      <span className="text-xs text-slate-500 dark:text-neutral-400">
+                      <span className="text-xs text-slate-500 dark:text-slate-300">
                         {lang === 'ID' ? 'Coba ubah kata kunci atau filter departemen' : lang === 'CN' ? '请尝试更改关键字或部门筛选' : 'Try changing keywords or department filter'}
                       </span>
                       <button onClick={() => { setQuery(''); setDeptFilter(''); setCurrentPage(1); }}
@@ -264,7 +264,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ lang, theme, cur
                       <input type="radio" checked={selectedId === user.id} onChange={() => setSelectedId(user.id)}
                              className="w-3.5 h-3.5 cursor-pointer accent-blue-600" />
                     </td>
-                    <td className="sticky left-0 z-10 px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500 bg-transparent">{startRow + idx}</td>
+                    <td className="sticky left-0 z-10 px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500 dark:text-slate-300 bg-transparent">{startRow + idx}</td>
                     <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-semibold">{nameOf(user)}</td>
                     <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono">{user.email}</td>
                     <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle">{user.dept}</td>
@@ -288,13 +288,13 @@ export const UserManagement: React.FC<UserManagementProps> = ({ lang, theme, cur
           <div className={`w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border animate-in zoom-in-95 duration-200 glass-modal ${isDarkMode ? 'text-neutral-100' : 'text-slate-900'}`}>
             <div className="shrink-0 flex items-center justify-between gap-2 px-6 py-4 border-b border-slate-200/60 dark:border-white/10">
               <h3 className="font-bold text-sm">{t.add}</h3>
-              <button type="button" onClick={() => setShowAddModal(false)} className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer">
+              <button type="button" onClick={() => setShowAddModal(false)} className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer">
                               <X size={18} />
                             </button>
             </div>
             <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
               <div>
-                <label className="text-[11px] font-bold mb-1.5 block text-neutral-600 dark:text-neutral-400">{t.name}</label>
+                <label className="text-[11px] font-bold mb-1.5 block text-neutral-600 dark:text-slate-300">{t.name}</label>
                 <input type="text" value={addName} onChange={e => setAddName(e.target.value)}
                        placeholder={t.searchPlaceholder.split(',')[0]}
                        className={`w-full rounded-lg px-3 py-2 border text-xs transition-colors hover:border-slate-400/80 dark:hover:border-white/30 focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 ${isDarkMode ? 'bg-white/[0.09]/50 border-white/15 text-neutral-100' : 'bg-white/60 border-slate-300/70 text-slate-900'}`} />

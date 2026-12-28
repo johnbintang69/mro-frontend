@@ -1,0 +1,116 @@
+# Graph Report - mro-frontend  (2026-12-26)
+
+## Corpus Check
+- 36 files · ~92,047 words
+- Verdict: corpus is large enough that graph structure adds value.
+- Unclassified: 2 file(s) not represented in the graph (top: .example 1, (none) 1)
+
+## Summary
+- 273 nodes · 469 edges · 14 communities (9 shown, 5 thin omitted)
+- Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS
+- Token cost: 0 input · 0 output
+
+## Graph Freshness
+- Built from commit: `592c8dce`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
+
+## Community Hubs (Navigation)
+- WasteScrapManagement.tsx
+- ItemMasterManagement.tsx
+- mroApi.ts
+- package.json
+- App
+- compilerOptions
+- App.tsx
+- compilerOptions
+- CustomDatePicker
+- .oxlintrc.json
+- vite-env.d.ts
+- tsconfig.json
+
+## God Nodes (most connected - your core abstractions)
+1. `App()` - 35 edges
+2. `ItemMasterManagement()` - 20 edges
+3. `compilerOptions` - 20 edges
+4. `react` - 17 edges
+5. `CustomSelect()` - 15 edges
+6. `compilerOptions` - 15 edges
+7. `CustomDatePicker()` - 14 edges
+8. `lucide-react` - 13 edges
+9. `UserManagement()` - 12 edges
+10. `WasteScrapManagement()` - 12 edges
+
+## Surprising Connections (you probably didn't know these)
+- `AppSession` --references--> `Department`  [EXTRACTED]
+  src/App.tsx → src/services/mroApi.ts
+- `App()` --calls--> `ConfirmModal()`  [EXTRACTED]
+  src/App.tsx → src/components/ConfirmModal.tsx
+- `App()` --calls--> `CustomDatePicker()`  [EXTRACTED]
+  src/App.tsx → src/components/CustomDatePicker.tsx
+- `App()` --calls--> `CustomSelect()`  [EXTRACTED]
+  src/App.tsx → src/components/CustomSelect.tsx
+- `App()` --calls--> `ItemMasterManagement()`  [EXTRACTED]
+  src/App.tsx → src/components/ItemMasterManagement.tsx
+
+## Import Cycles
+- None detected.
+
+## Communities (14 total, 5 thin omitted)
+
+### Community 0 - "WasteScrapManagement.tsx"
+Cohesion: 0.07
+Nodes (33): dependencies, lucide-react@^1.90.0, react@^19.3.1, react-dom@^19.3.1, lucide-react, react, react-dom, ConfirmDetail (+25 more)
+
+### Community 1 - "ItemMasterManagement.tsx"
+Cohesion: 0.07
+Nodes (28): isComplete(), ItemMasterManagement(), catLabelText(), handleExport(), handleSaveEdit(), onErpChange(), ItemMasterManagementProps, MasterItemRow (+20 more)
+
+### Community 2 - "mroApi.ts"
+Cohesion: 0.08
+Nodes (28): DASH_LABELS, DashboardSummaryProps, WasteScrapManagementProps, API_BASE_URL, RECAPTCHA_SITE_KEY, USE_MOCK, APPLICANTS, ensureStorage() (+20 more)
+
+### Community 3 - "package.json"
+Cohesion: 0.08
+Nodes (32): devDependencies, autoprefixer@^10.7.1, oxlint@^1.94.0, postcss@^8.5.34, tailwindcss@^4.3.5, @tailwindcss/postcss@^4.3.5, @types/node@^26.6.6, @types/react@^19.3.0 (+24 more)
+
+### Community 4 - "App"
+Cohesion: 0.11
+Nodes (14): App(), handleDelete(), handleEdit(), handleSaveMro(), handleUpdateMro(), showToast(), stockWarnMsg(), clearSession() (+6 more)
+
+### Community 5 - "compilerOptions"
+Cohesion: 0.09
+Nodes (21): compilerOptions, allowArbitraryExtensions, allowImportingTsExtensions, allowJs, checkJs, erasableSyntaxOnly, jsx, lib (+13 more)
+
+### Community 6 - "App.tsx"
+Cohesion: 0.14
+Nodes (15): AppSession, AppTab, EMPTY_FILTERS, FilterState, I18N, LangKey, ThemeDayNightSwitch(), ThemeDayNightSwitchProps (+7 more)
+
+### Community 7 - "compilerOptions"
+Cohesion: 0.12
+Nodes (16): compilerOptions, allowImportingTsExtensions, erasableSyntaxOnly, lib, module, moduleDetection, noEmit, noFallthroughCasesInSwitch (+8 more)
+
+### Community 9 - ".oxlintrc.json"
+Cohesion: 0.33
+Nodes (5): plugins, rules, react/only-export-components, react/rules-of-hooks, $schema
+
+## Knowledge Gaps
+- **5 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+
+## Suggested Questions
+_Questions this graph is uniquely positioned to answer:_
+
+- **Why does `react` connect `WasteScrapManagement.tsx` to `ItemMasterManagement.tsx`, `mroApi.ts`, `package.json`, `App.tsx`?**
+  _High betweenness centrality (0.103) - this node is a cross-community bridge._
+- **Should `WasteScrapManagement.tsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.06818181818181818 - nodes in this community are weakly interconnected._
+- **Why does `App()` connect `App` to `WasteScrapManagement.tsx`, `ItemMasterManagement.tsx`, `mroApi.ts`, `App.tsx`, `CustomDatePicker`?**
+  _High betweenness centrality (0.097) - this node is a cross-community bridge._
+- **Should `ItemMasterManagement.tsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.07179487179487179 - nodes in this community are weakly interconnected._
+- **Why does `lucide-react` connect `WasteScrapManagement.tsx` to `ItemMasterManagement.tsx`, `mroApi.ts`, `package.json`, `App.tsx`?**
+  _High betweenness centrality (0.087) - this node is a cross-community bridge._
+- **Should `mroApi.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.08235294117647059 - nodes in this community are weakly interconnected._
+- **Should `package.json` be split into smaller, more focused modules?**
+  _Cohesion score 0.08021390374331551 - nodes in this community are weakly interconnected._

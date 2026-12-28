@@ -46,6 +46,7 @@ const LABELS = {
     validatedAt: 'pada',
     noData: 'Tidak ada data transaksi.',
     loading: 'Memuat data...',
+    thPick: 'Pilih',
   },
   EN: {
     title: 'Waste/Scrap Management',
@@ -74,6 +75,7 @@ const LABELS = {
     validatedAt: 'on',
     noData: 'No transaction data.',
     loading: 'Searching items...',
+    thPick: 'Pick',
   },
   CN: {
     title: '废料/报废管理',
@@ -102,6 +104,7 @@ const LABELS = {
     validatedAt: '于',
     noData: '暂无交易数据。',
     loading: '正在搜索物料...',
+    thPick: '选择',
   },
 };
 
@@ -113,6 +116,7 @@ export const WasteScrapManagement: React.FC<WasteScrapManagementProps> = ({ lang
   const [category, setCategory] = useState('ALL');
   const [pageSize, setPageSize] = useState(25);
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedRowId, setSelectedRowId] = useState<string | null>(null);
   const [selectedRecord, setSelectedRecord] = useState<MroRecord | null>(null);
   const [validateDate, setValidateDate] = useState(new Date().toISOString().split('T')[0]);
   const [outboundRef, setOutboundRef] = useState('');
@@ -213,6 +217,7 @@ export const WasteScrapManagement: React.FC<WasteScrapManagementProps> = ({ lang
       })
       .finally(() => {
         setSelectedRecord(null);
+        setSelectedRowId(null);
         showToast(t.validateSuccess);
       });
   };
@@ -221,8 +226,31 @@ export const WasteScrapManagement: React.FC<WasteScrapManagementProps> = ({ lang
     <div className="space-y-4">
       <div className="glass-surface rounded-xl p-5 border relative z-30"
                  style={{ borderColor: 'var(--color-border)' }}>
-              <h2 className="text-base font-bold mb-1">{t.title}</h2>
-        <p className="text-[11px] mb-4" style={{ color: 'var(--color-text-secondary)' }}>{t.subtitle}</p>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+          <div>
+            <h2 className="text-base font-bold mb-1">{t.title}</h2>
+            <p className="text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>{t.subtitle}</p>
+          </div>
+          <div className="flex items-center gap-3">
+            {(() => {
+              const selectedRow = results.find(r => String(r.id) === selectedRowId) || null;
+              const isValidated = selectedRow?.outboundValidated === true;
+              const disabled = !selectedRowId || isValidated || !canValidate;
+              return (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => { if (selectedRow) handleOpenValidateModal(selectedRow); }}
+                  title={!canValidate ? t.accessDenied : !selectedRowId ? t.pending : t.validateBtn}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-emerald-600/20 transition-all active:scale-95"
+                >
+                  <CheckCircle size={16} />
+                  {isValidated ? t.validated : t.validateBtn}
+                </button>
+              );
+            })()}
+          </div>
+        </div>
 
         {/* Summary Cards */}
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-4">
@@ -288,7 +316,8 @@ export const WasteScrapManagement: React.FC<WasteScrapManagementProps> = ({ lang
           <table className="w-full text-xs border-separate border-spacing-0 min-w-[1100px]">
             <thead className="text-[11px] font-bold uppercase tracking-wider">
               <tr>
-                <th className="sticky top-0 left-0 z-30 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-white/20">{t.no}</th>
+                <th className="sticky top-0 left-0 z-30 px-3 py-3.5 text-center whitespace-nowrap w-12 glass-table-head border-b border-slate-300 dark:border-white/20">{t.thPick}</th>
+                <th className="sticky top-0 left-12 z-30 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-white/20">{t.no}</th>
                 <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-white/20">{t.dept}</th>
                 <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-white/20">{t.issuedNo}</th>
                 <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-white/20">{t.itemNo}</th>
@@ -298,15 +327,15 @@ export const WasteScrapManagement: React.FC<WasteScrapManagementProps> = ({ lang
                 <th className="sticky top-0 z-20 px-4 py-3.5 text-right whitespace-nowrap tabular-nums glass-table-head border-b border-slate-300 dark:border-white/20">{t.qty}</th>
                 <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-white/20">{t.applicant}</th>
                 <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-white/20">{t.date}</th>
-                <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-white/20">{t.action}</th>
+                <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-white/20">Status</th>
               </tr>
             </thead>
             <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
               {isLoading ? (
-                <TableLoadingRow colSpan={11} label={t.loading} />
+                <TableLoadingRow colSpan={12} label={t.loading} />
               ) : results.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="px-4 py-12">
+                  <td colSpan={12} className="px-4 py-12">
                     <div className="flex flex-col items-center justify-center gap-2 text-center">
                       <div className="w-12 h-12 rounded-full bg-slate-100 glass-pill flex items-center justify-center text-slate-400 dark:text-slate-400 border border-slate-300/30 dark:border-white/10">
                         <SearchX size={22} />
@@ -325,9 +354,31 @@ export const WasteScrapManagement: React.FC<WasteScrapManagementProps> = ({ lang
               ) : pagedResults.map((rec, idx) => {
                 const item = masterItems[rec.itemNo];
                 const isValidated = rec.outboundValidated === true;
+                const isSelected = selectedRowId === String(rec.id);
                 return (
-                  <tr key={rec.id} className="group transition-colors hover:bg-slate-50 dark:hover:bg-white/[0.06]">
-                      <td className={`sticky left-0 z-10 px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500 bg-transparent group-hover:bg-white/[0.07]`}>{startRow + idx}</td>
+                  <tr
+                    key={rec.id}
+                    onClick={() => setSelectedRowId(String(rec.id))}
+                    className={`group transition-colors cursor-pointer ${
+                      isSelected
+                        ? (isDarkMode ? 'bg-blue-900/30' : 'bg-blue-50')
+                        : 'hover:bg-slate-50 dark:hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <td
+                      className={`sticky left-0 z-10 px-3 py-3.5 text-center align-middle ${isSelected ? (isDarkMode ? 'bg-blue-900/30' : 'bg-blue-50') : 'bg-transparent group-hover:bg-white/[0.07]'}`}
+                      onClick={e => e.stopPropagation()}
+                    >
+                      <input
+                        type="radio"
+                        name="wscrap-pick"
+                        checked={isSelected}
+                        onChange={() => setSelectedRowId(String(rec.id))}
+                        className="w-4 h-4 cursor-pointer accent-blue-600"
+                        title={t.thPick}
+                      />
+                    </td>
+                    <td className={`sticky left-12 z-10 px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500 dark:text-slate-300 ${isSelected ? (isDarkMode ? 'bg-blue-900/30' : 'bg-blue-50') : 'bg-transparent group-hover:bg-white/[0.07]'}`}>{startRow + idx}</td>
                     <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle">
                       <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold border ${isDarkMode ? 'glass-pill text-neutral-100 border-white/20' : 'bg-blue-50 text-blue-700 border-blue-200'}`}>
                         {rec.dept}
@@ -337,7 +388,7 @@ export const WasteScrapManagement: React.FC<WasteScrapManagementProps> = ({ lang
                     <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono font-bold text-blue-600 dark:text-blue-400">{rec.itemNo}</td>
                     <td className="px-4 py-3.5 min-w-[260px] align-middle">
                       <div className="font-medium leading-snug">{`[EN] ${item?.nameEN || item?.nameID || rec.itemNo}`}</div>
-                      <div className="text-[10px] text-neutral-400 leading-snug">[CN] {item?.nameCN || (lang === 'CN' ? '— [CN] 未填写 —' : lang === 'EN' ? '— [CN] not filled —' : '— [CN] belum diisi —')}</div>
+                      <div className="text-[10px] text-neutral-400 dark:text-slate-300 leading-snug">[CN] {item?.nameCN || (lang === 'CN' ? '— [CN] 未填写 —' : lang === 'EN' ? '— [CN] not filled —' : '— [CN] belum diisi —')}</div>
                     </td>
                     <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle">
                       <span className={`px-2 py-0.5 rounded text-[9px] font-bold border ${
@@ -350,7 +401,7 @@ export const WasteScrapManagement: React.FC<WasteScrapManagementProps> = ({ lang
                         {rec.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500">
+                    <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono text-neutral-500 dark:text-slate-300">
                       {(() => {
                         const cn = item?.cn_uom || '';
                         const en = item?.en_uom || rec.uom || item?.uom || '';
@@ -361,30 +412,16 @@ export const WasteScrapManagement: React.FC<WasteScrapManagementProps> = ({ lang
                     <td className="px-4 py-3.5 text-right whitespace-nowrap tabular-nums align-middle font-mono font-bold text-blue-600 dark:text-blue-400">{rec.qty}</td>
                     <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle text-neutral-600 dark:text-neutral-300">{rec.applicant}</td>
                     <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono" style={{ color: 'var(--color-text-secondary)' }}>{rec.date}</td>
-                    <td className="px-4 py-3.5 text-center">
+                    <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle">
                       {isValidated ? (
-                        <div className="flex flex-col items-center">
-                          <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-bold border ${isDarkMode ? 'bg-emerald-950/40 text-emerald-300 border-emerald-800' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
-                            <CheckCircle size={12} />
-                            {t.validated}
-                          </span>
-                          <div className="mt-1 text-[8px] leading-tight text-neutral-400 font-medium">
-                            {t.validatedBy} <span className="font-bold text-emerald-600">{rec.outboundValidatedBy}</span>
-                            <br />
-                            {t.validatedAt} {rec.outboundValidatedAt}
-                          </div>
-                        </div>
+                        <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border ${isDarkMode ? 'bg-emerald-950/40 text-emerald-300 border-emerald-800' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+                          <CheckCircle size={12} />
+                          {t.validated}
+                        </span>
                       ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenValidateModal(rec)}
-                          disabled={!canValidate}
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all transform active:scale-95"
-                          title={!canValidate ? t.accessDenied : t.validateBtn}
-                        >
-                          <CheckCircle size={12} className="inline mr-1" />
-                          {t.validateBtn}
-                        </button>
+                        <span className="text-xs text-neutral-400 dark:text-slate-400 italic">
+                          {lang === 'ID' ? 'Menunggu Validasi' : lang === 'CN' ? '待验证' : 'Pending Validation'}
+                        </span>
                       )}
                     </td>
                   </tr>

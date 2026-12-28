@@ -209,7 +209,7 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme }) => 
               className={`inline-flex items-center justify-center gap-2 h-9 px-3 rounded-lg border transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500 ${
                 lotFilter
                   ? 'bg-blue-50/90 dark:bg-blue-500/20 border border-blue-300/80 dark:border-blue-400/50 text-blue-700 dark:text-blue-200'
-                  : 'bg-white/60 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-600/50 text-slate-600 dark:text-slate-500'
+                  : 'bg-white/60 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-600/50 text-slate-600 dark:text-slate-300'
               }`}
               title={lotFilter ? 'Turn OFF' : 'Turn ON'}
             >
@@ -267,11 +267,11 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme }) => 
                 <tr>
                   <td colSpan={5} className="px-4 py-12">
                     <div className="flex flex-col items-center justify-center gap-2 text-center">
-                      <div className="w-12 h-12 rounded-full bg-slate-100/70 glass-pill border border-slate-200/70 dark:border-white/15 flex items-center justify-center text-slate-400 dark:text-neutral-500">
+                      <div className="w-12 h-12 rounded-full bg-slate-100/70 glass-pill border border-slate-200/70 dark:border-white/15 flex items-center justify-center text-slate-400 dark:text-slate-300">
                         <SearchX size={22} />
                       </div>
                       <span className="text-sm font-medium text-slate-700 dark:text-neutral-200">{t.noData}</span>
-                      <span className="text-xs text-slate-500 dark:text-neutral-400">{t.noDataHint}</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-300">{t.noDataHint}</span>
                     </div>
                   </td>
                 </tr>
@@ -283,7 +283,7 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme }) => 
                         <AlertTriangle size={22} />
                       </div>
                       <span className="text-sm font-medium text-rose-700 dark:text-rose-300">{t.errTitle}</span>
-                      <span className="text-xs text-slate-500 dark:text-neutral-400 max-w-md break-words">{t.errHint}</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-300 max-w-md break-words">{t.errHint}</span>
                       <button onClick={handleReset} className="glass-btn-secondary mt-2 inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-semibold border border-slate-300 dark:border-neutral-700 transition-colors">
                         <History size={13} /> {t.reset}
                       </button>
@@ -294,11 +294,11 @@ export const PublicCatalog: React.FC<PublicCatalogProps> = ({ lang, theme }) => 
                 <tr>
                   <td colSpan={5} className="px-4 py-12">
                     <div className="flex flex-col items-center justify-center gap-2 text-center">
-                      <div className="w-12 h-12 rounded-full bg-slate-100/70 glass-pill border border-slate-200/70 dark:border-white/15 flex items-center justify-center text-slate-400 dark:text-neutral-500">
+                      <div className="w-12 h-12 rounded-full bg-slate-100/70 glass-pill border border-slate-200/70 dark:border-white/15 flex items-center justify-center text-slate-400 dark:text-slate-300">
                         <SearchX size={22} />
                       </div>
                       <span className="text-sm font-medium text-slate-700 dark:text-neutral-200">{t.noResults}</span>
-                      <span className="text-xs text-slate-500 dark:text-neutral-400">{t.noResultsHint}</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-300">{t.noResultsHint}</span>
                       <button onClick={handleReset} className="glass-btn-secondary mt-2 inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-semibold border border-slate-300 dark:border-neutral-700 transition-colors">
                         <History size={13} /> {t.reset}
                       </button>

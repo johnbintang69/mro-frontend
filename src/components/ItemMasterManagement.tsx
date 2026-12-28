@@ -6,7 +6,6 @@ import { PaginationToolbar } from './PaginationToolbar';
 import { TableLoadingRow } from './TableLoadingRow';
 import { CustomSelect } from './CustomSelect';
 import { mroApi } from '../services/mroApi';
-import { SquareLoader } from './SquareLoader';
 import MASTER_SEED from '../data/masterItemsDummy.json';
 import { translateCnToEn, hasUntranslatedCjk } from '../data/cnEnDictionary';
 import { mapToStandardUom, mapEnToStandardCn, UOM_OPTIONS } from '../data/uomReference';
@@ -467,7 +466,7 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
                     {r.erp_category || '—'}
                   </td>
                   <td className="px-3 py-3.5 text-center whitespace-nowrap align-middle">
-                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${r.is_active ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' : 'bg-neutral-500/10 text-neutral-500 border border-neutral-500/20'}`}>
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${r.is_active ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' : 'bg-neutral-500/10 text-neutral-500 dark:text-slate-300 border border-neutral-500/20'}`}>
                       {r.is_active ? t.active : t.inactive}
                     </span>
                   </td>
@@ -477,11 +476,11 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
               <tr>
                 <td colSpan={8} className="px-4 py-12">
                   <div className="flex flex-col items-center justify-center gap-2 text-center">
-                    <div className="w-12 h-12 rounded-full bg-slate-100/70 dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/15 flex items-center justify-center text-slate-400 dark:text-neutral-500">
+                    <div className="w-12 h-12 rounded-full bg-slate-100/70 dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/15 flex items-center justify-center text-slate-400 dark:text-slate-300">
                       <SearchX size={22} />
                     </div>
                     <span className="text-sm font-medium text-slate-700 dark:text-neutral-200">{t.emptyRow}</span>
-                    <span className="text-xs text-slate-500 dark:text-neutral-400">
+                    <span className="text-xs text-slate-500 dark:text-slate-300">
                       {lang === 'ID' ? 'Coba ubah kata kunci atau filter pencarian' : lang === 'CN' ? '请尝试更改关键字或搜索筛选条件' : 'Try changing keywords or search filters'}
                     </span>
                     <button onClick={() => { setQuery(''); setItemCatFilter('ALL'); setOnlyIncomplete(false); resetPage(); }}
@@ -512,7 +511,7 @@ const [items, setItems] = useState<MasterItemRow[]>(() => {
               <h3 className="text-base font-bold flex items-center gap-2" style={{ color: '#0284C7' }}>
                 <Edit size={18} /> {t.editTitle}
               </h3>
-              <button type="button" onClick={() => { setIsEditOpen(false); setEditForm(null); setSelectedRowId(null); }} className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer">
+              <button type="button" onClick={() => { setIsEditOpen(false); setEditForm(null); setSelectedRowId(null); }} className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer">
                               <X size={20} />
                             </button>
             </div>
