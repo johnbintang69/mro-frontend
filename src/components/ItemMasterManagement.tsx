@@ -46,21 +46,21 @@ const STORAGE_KEY = 'mro-master-items-v13';
 const cleanText = (s: unknown): string =>
   typeof s === 'string' ? s.replace(/[\r\n]+/g, ' ').trim() : '';
 
-/** Map a tx_code 30/35 row (backend shape) into the table row shape. */
+/** Map a tx_code 30/35 row (MasterItem shape from mroApi.checkItems) into the table row shape. */
 const mapApiRow = (raw: any): MasterItemRow => ({
   id: Number(raw?.id),
-  item_no: cleanText(raw?.item_no_src) || cleanText(raw?.item_no),
+  item_no: cleanText(raw?.item_no) || cleanText(raw?.item_no_src),
   item_no_src: cleanText(raw?.item_no_src),
-  en_desc: cleanText(raw?.item_desc),
-  cn_desc: cleanText(raw?.item_desc_src),
-  en_uom: cleanText(raw?.base_unit),
-  cn_uom: cleanText(raw?.base_unit_src),
+  en_desc: cleanText(raw?.nameEN ?? raw?.descriptionEN),
+  cn_desc: cleanText(raw?.nameCN ?? raw?.descriptionCN),
+  en_uom: cleanText(raw?.en_uom),
+  cn_uom: cleanText(raw?.cn_uom),
   uom_ref_target: cleanText(raw?.uom_ref_target),
   item_type: cleanText(raw?.item_type),
   inc_ref_target: cleanText(raw?.inc_ref_target),
   insw_item_name: cleanText(raw?.insw_item_name),
   erp_category: cleanText(raw?.erp_category),
-  item_category: cleanText(raw?.item_category),
+  item_category: cleanText(raw?.item_category) || cleanText(raw?.item_type),
   hs_code: cleanText(raw?.hs_code),
   is_active: raw?.is_active !== false,
 });
