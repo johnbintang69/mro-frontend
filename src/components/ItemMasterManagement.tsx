@@ -297,14 +297,14 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
 
   const catLabelText = (code: string, lg: 'ID' | 'EN' | 'CN', withRef: boolean) => {
     const c = ITEM_CATEGORY_LABELS[code];
-    if (!c) return '-';
-    return withRef ? `${c.ref} - ${c[lg]}` : c[lg];
+    if (!c) return code || '-';
+    return withRef ? `${c.ref || ''} - ${c[lg] || c.EN || ''}` : (c[lg] || c.EN || '');
   };
 
   const catOptions = Object.keys(ITEM_CATEGORY_LABELS)
     .map(code => ({
       value: code,
-      label: `${ITEM_CATEGORY_LABELS[code].ref} - ${ITEM_CATEGORY_LABELS[code][lang]}`,
+      label: `${ITEM_CATEGORY_LABELS[code]?.ref || ''} - ${ITEM_CATEGORY_LABELS[code]?.[lang] || ''}`,
     }));
 
   const handleExport = () => {
@@ -502,10 +502,10 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
                     {uomDisplay(r)}
                   </td>
                   <td className="px-3 py-3.5 text-left whitespace-nowrap align-middle">
-                    {r.item_category ? (
+                    {r.item_category && ITEM_CATEGORY_LABELS[r.item_category] ? (
                       <span className="inline-flex flex-col leading-tight">
-                        <span className="font-bold" style={{ color: isDark ? '#93c5fd' : '#1d4ed8' }}>{cat.ref} - {cat.EN}</span>
-                        <span className="text-[10px] opacity-70">{cat.CN}</span>
+                        <span className="font-bold" style={{ color: isDark ? '#93c5fd' : '#1d4ed8' }}>{ITEM_CATEGORY_LABELS[r.item_category]?.ref} - {ITEM_CATEGORY_LABELS[r.item_category]?.[lang === 'CN' ? 'CN' : 'EN'] || ITEM_CATEGORY_LABELS[r.item_category]?.EN}</span>
+                        <span className="text-[10px] opacity-70">{ITEM_CATEGORY_LABELS[r.item_category]?.CN}</span>
                       </span>
                     ) : (
                       <span className="text-red-500 font-medium">{UNASSIGNED_LABELS[lang].category}</span>
