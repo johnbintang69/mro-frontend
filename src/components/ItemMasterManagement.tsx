@@ -46,32 +46,48 @@ const STORAGE_KEY = 'mro-master-items-v13';
 const cleanText = (s: unknown): string =>
   typeof s === 'string' ? s.replace(/[\r\n]+/g, ' ').trim() : '';
 
+/** Helper: deteksi nilai "-" / "—" / kosong / "null" */
+const isBlankValue = (v?: string | null) => {
+  const s = (v ?? '').trim();
+  return !s || s === '-' || s === '—' || s.toLowerCase() === 'null';
+};
+
 /** Map a tx_code 30/35 row (MasterItem shape from mroApi.checkItems) into the table row shape. */
-const mapApiRow = (raw: any): MasterItemRow => ({
-  id: Number(raw?.id),
-  item_no: cleanText(raw?.item_no) || cleanText(raw?.item_no_src),
-  item_no_src: cleanText(raw?.item_no_src),
-  en_desc: cleanText(raw?.nameEN ?? raw?.descriptionEN),
-  cn_desc: cleanText(raw?.nameCN ?? raw?.descriptionCN),
-  en_uom: cleanText(raw?.en_uom),
-  cn_uom: cleanText(raw?.cn_uom),
-  uom_ref_target: cleanText(raw?.uom_ref_target),
-  item_type: cleanText(raw?.item_type),
-  inc_ref_target: cleanText(raw?.inc_ref_target),
-  insw_item_name: cleanText(raw?.insw_item_name),
-  erp_category: cleanText(raw?.erp_category),
-  item_category: cleanText(raw?.item_category) || cleanText(raw?.item_type),
-  hs_code: cleanText(raw?.hs_code),
-  is_active: raw?.is_active !== false,
-});
+const mapApiRow = (raw: any): MasterItemRow => {
+  const erpCat = cleanText(raw?.item_type) || cleanText(raw?.erp_category);
+  // Backend item_type is an ERP category NAME ("Machine and Equipment"), not an IC code.
+  // Translate it to the IC code the table/ITEM_CATEGORY_LABELS expects; fall back to
+  // an already-valid IC code if the backend ever sends one directly.
+  const rawCat = cleanText(raw?.item_category);
+  const icCode = (rawCat && ITEM_CATEGORY_LABELS[rawCat])
+    ? rawCat
+    : (mapErpToItemCategory(erpCat) || (rawCat && /^IC\d$/.test(rawCat) ? rawCat : ''));
+  return {
+    id: Number(raw?.id),
+    item_no: cleanText(raw?.item_no) || cleanText(raw?.item_no_src),
+    item_no_src: cleanText(raw?.item_no_src),
+    en_desc: cleanText(raw?.nameEN ?? raw?.descriptionEN),
+    cn_desc: cleanText(raw?.nameCN ?? raw?.descriptionCN),
+    en_uom: cleanText(raw?.en_uom),
+    cn_uom: cleanText(raw?.cn_uom),
+    uom_ref_target: cleanText(raw?.uom_ref_target),
+    item_type: erpCat,
+    inc_ref_target: cleanText(raw?.inc_ref_target),
+    insw_item_name: cleanText(raw?.insw_item_name),
+    erp_category: erpCat,
+    item_category: icCode,
+    hs_code: cleanText(raw?.hs_code),
+    is_active: raw?.is_active !== false,
+  };
+};
 
 /* MRO + full 15 ERP category scope (per spec) */
 const MRO_ERP_CATS = new Set(ERP_CATEGORIES);
 
 const UNASSIGNED_LABELS = {
-  ID: { enDesc: '— [EN] belum diisi —', category: '— [Category] belum diisi —', cnDesc: '— [CN] belum diisi —' },
-  EN: { enDesc: '— [EN] not filled —', category: '— [Category] not filled —', cnDesc: '— [CN] not filled —' },
-  CN: { enDesc: '— [EN] 未填写 —', category: '— [Category] 未填写 —', cnDesc: '— [CN] 未填写 —' },
+  ID: { enDesc: '— [EN] belum diisi —', category: '— [Category] belum diisi —', cnDesc: '— [CN] belum diisi —', enUom: '— [EN UoM] belum diisi —' },
+  EN: { enDesc: '— [EN] not filled —', category: '— [Category] not filled —', cnDesc: '— [CN] not filled —', enUom: '— [EN UoM] not filled —' },
+  CN: { enDesc: '— [EN] 未填写 —', category: '— [Category] 未填写 —', cnDesc: '— [CN] 未填写 —', enUom: '— [EN UoM] 未填写 —' },
 };
 
 /* Seed rows validated against the new schema — empty category is ALLOWED (test case) */
@@ -81,15 +97,15 @@ const SEED: MasterItemRow[] = (MASTER_SEED as MasterItemRow[]).filter(
 );
 
 const isComplete = (r: MasterItemRow) => {
-  const enDesc = !!r.en_desc && r.en_desc.trim() !== '';
-  const enUom = !!r.en_uom && r.en_uom.trim() !== '';
-  const hasCategory = !!r.item_category && r.item_category.trim() !== '';
-  const hasErpCat = !!r.erp_category && r.erp_category.trim() !== '';
+  const enDesc = !isBlankValue(r.en_desc);
+  const enUom = !isBlankValue(r.en_uom);
+  const hasCategory = !isBlankValue(r.item_category);
   // Item dianggap incomplete jika salah satu field wajib kosong:
   // 1. Item Description (EN)
   // 2. UoM (EN)
-  // 3. Item Category / ERP Category
-  return enDesc && enUom && (hasCategory || hasErpCat);
+  // 3. Item Category
+  // Nilai "-", "—", kosong, atau "null" dianggap belum diisi.
+  return enDesc && enUom && hasCategory;
 };
 
 export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang, theme, currentDept, currentUser, rbacRole }) => {
@@ -200,6 +216,7 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
   const safePage = Math.min(currentPage, totalPages);
   const startRow = filteredItems.length === 0 ? 0 : (safePage - 1) * pageSize + 1;
   const endRow = Math.min(safePage * pageSize, filteredItems.length);
+  const hasFilter = itemCatFilter !== 'ALL' || onlyIncomplete || query.trim() !== '';
   const pagedResults = filteredItems.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const handleOpenEdit = (row: MasterItemRow) => {
@@ -331,15 +348,6 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
     window.setTimeout(() => setToast(null), 2500);
   };
 
-  const uomDisplay = (r: MasterItemRow) => {
-    const cn = r.cn_uom || '';
-    const en = r.en_uom || '';
-    if (!cn && !en) return '—';
-    if (cn && en) return `${cn} / ${en}`;
-    if (cn) return cn;
-    return en || '—';
-  };
-
   return (
     <div className="space-y-4">
       {/* ===== HEADER: tanpa tombol Tambah / Hapus di tabel, hanya Export ===== */}
@@ -414,7 +422,7 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
         <PaginationToolbar
           startRow={startRow}
           endRow={endRow}
-          total={totalItemsCount || filteredItems.length}
+          total={hasFilter ? filteredItems.length : totalItemsCount}
           currentPage={safePage}
           totalPages={totalPages}
           pageSize={pageSize}
@@ -481,34 +489,36 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
                   </td>
                   <td className="px-3 py-3.5 text-left min-w-[300px] align-middle">
                     <div>
-                      <span className={r.en_desc ? 'font-semibold block' : 'text-red-500 font-semibold italic block'}>
-                        {r.en_desc || UNASSIGNED_LABELS[lang].enDesc}
+                      <span className={`font-semibold block ${isBlankValue(r.en_desc) ? 'text-red-500 font-semibold italic' : ''}`}>
+                        {isBlankValue(r.en_desc) ? UNASSIGNED_LABELS[lang].enDesc : r.en_desc}
                       </span>
                       <span className={`block text-[10px] ${r.cn_desc ? 'opacity-80' : 'opacity-40'}`}>
-                        {r.cn_desc || '—'}
-                        {!complete && r.cn_desc && <span className="text-[9px] opacity-60 ml-1">[Mandarin]</span>}
+                        {isBlankValue(r.cn_desc) ? UNASSIGNED_LABELS[lang].cnDesc : r.cn_desc}
+                        {!isBlankValue(r.cn_desc) && !complete && <span className="text-[9px] opacity-60 ml-1">[Mandarin]</span>}
                       </span>
                     </div>
                     {!complete && (
                       <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-500/10 text-red-500 border border-red-500/20">
                         <AlertTriangle size={10} /> {t.incompleteBadge}
-                        {(!r.en_desc || !r.en_desc.trim()) && ' [EN Desc]'}
-                        {(!r.en_uom || !r.en_uom.trim()) && ' [EN UoM]'}
-                        {(!r.item_category || !r.item_category.trim()) && ' [Category]'}
+                        {isBlankValue(r.en_desc) && ' [EN Desc]'}
+                        {isBlankValue(r.en_uom) && ' [EN UoM]'}
+                        {isBlankValue(r.item_category) && ' [Category]'}
                       </span>
                     )}
                   </td>
                   <td className="px-3 py-3.5 text-center whitespace-nowrap align-middle font-mono font-semibold">
-                    {uomDisplay(r)}
+                    {isBlankValue(r.en_uom)
+                      ? (r.cn_uom ? r.cn_uom : UNASSIGNED_LABELS[lang].enUom)
+                      : (r.cn_uom && r.en_uom ? `${r.cn_uom} / ${r.en_uom}` : (r.cn_uom ? r.cn_uom : r.en_uom))}
                   </td>
                   <td className="px-3 py-3.5 text-left whitespace-nowrap align-middle">
-                    {r.item_category && ITEM_CATEGORY_LABELS[r.item_category] ? (
+                    {isBlankValue(r.item_category) || !ITEM_CATEGORY_LABELS[r.item_category] ? (
+                      <span className="text-red-500 font-medium">{UNASSIGNED_LABELS[lang].category}</span>
+                    ) : (
                       <span className="inline-flex flex-col leading-tight">
                         <span className="font-bold" style={{ color: isDark ? '#93c5fd' : '#1d4ed8' }}>{ITEM_CATEGORY_LABELS[r.item_category]?.ref} - {ITEM_CATEGORY_LABELS[r.item_category]?.[lang === 'CN' ? 'CN' : 'EN'] || ITEM_CATEGORY_LABELS[r.item_category]?.EN}</span>
                         <span className="text-[10px] opacity-70">{ITEM_CATEGORY_LABELS[r.item_category]?.CN}</span>
                       </span>
-                    ) : (
-                      <span className="text-red-500 font-medium">{UNASSIGNED_LABELS[lang].category}</span>
                     )}
                   </td>
                   <td className="px-3 py-3.5 text-left whitespace-nowrap align-middle">
