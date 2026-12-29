@@ -135,8 +135,12 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
 
   /* ===== RBAC ===== */
   const isAdminOnly = currentDept === 'ADMIN ONLY';
-  // PMC admin: API mode -> rbac_role PMC_ADMIN; simulasi -> dept 'ADMIN-PMC'.
-  const isPmcAdminUser = isPmcAdmin(rbacRole, currentDept);
+  // PMC admin:
+  // - Mode API asli: rbac_role === 'PMC_ADMIN' (dept_name backend tetap 'PMC', bukan 'ADMIN-PMC')
+  // - Mode mock/simulasi: currentDept === 'ADMIN-PMC'
+  const isPmcAdminUser = USE_MOCK
+    ? (currentDept || '').toUpperCase() === 'ADMIN-PMC'
+    : (rbacRole || '').toUpperCase() === 'PMC_ADMIN';
   const canUpdate = isPmcAdminUser || isAdminOnly;
   const canCreate = isAdminOnly;
   const canDelete = isAdminOnly;

@@ -38,6 +38,8 @@ export interface AuthUser {
   department_id: string;
   dept_name: string;
   rbac_role: RbacRole;
+  /** Group/level dari backend, mis. "Administrator" atau "Pegawai Lainnya". */
+  group_name?: string;
 }
 
 /** Raw login response from the backend (tx_code 20). */

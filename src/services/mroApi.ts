@@ -526,7 +526,17 @@ export const mroApi = {
       }
       setAuthToken(res.token);
       setServerTime(res.server_time);
-      return { token: res.token, serverTime: res.server_time, user: res.user };
+      // Pastikan field RBAC dari backend tersimpan utuh (jangan hilang saat mapping).
+      const user: AuthUser = {
+        email: res.user.email,
+        name: res.user.name,
+        department_id: res.user.department_id || res.user.dept_name || 'PMC',
+        dept_name: res.user.dept_name || 'PMC',
+        rbac_role: res.user.rbac_role || 'NORMAL_USER',
+        group_name: res.user.group_name || 'Pegawai Lainnya',
+      };
+      console.debug('[Auth] tx_code 20 user:', JSON.stringify(user));
+      return { token: res.token, serverTime: res.server_time, user };
     }
     // Mock logic
     const mockUser: AuthUser = {
