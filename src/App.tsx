@@ -832,7 +832,7 @@ export default function App() {
     }).sort((a, b) => a[0].localeCompare(b[0]));
   }, [itemQuery, allowedMaster, searchResults]);
 
-  const currentMasterItem = selectedItem ? masterItems[selectedItem] : null;
+  const currentMasterItem = selectedItem ? (selectedItemObj || masterItems[selectedItem]) : null;
 
   // Close ITEM NO. search dropdown on outside mousedown (or Escape).
   useEffect(() => {
@@ -1704,10 +1704,10 @@ export default function App() {
                       <td className="px-4 py-3.5 min-w-[260px] align-middle">
                         <div className="flex flex-col gap-0.5 leading-snug">
                           <div className="font-medium" style={{ color: 'var(--color-text-primary)' }}>
-                            [EN] {item?.nameEN || item?.nameID || rec.itemNo}
+                            [EN] {rec.nameEN || item?.nameEN || item?.nameID || rec.itemNo}
                           </div>
                           <div className="text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>
-                            [CN] {item?.nameCN || (lang === 'CN' ? '— [CN] 未填写 —' : lang === 'EN' ? '— [CN] not filled —' : '— [CN] belum diisi —')}
+                            [CN] {rec.nameCN || item?.nameCN || (lang === 'CN' ? '— [CN] 未填写 —' : lang === 'EN' ? '— [CN] not filled —' : '— [CN] belum diisi —')}
                           </div>
                         </div>
                       </td>
@@ -1897,8 +1897,8 @@ export default function App() {
                 <div className="font-bold uppercase text-[9px] text-slate-600 dark:text-slate-300">{t.uom}</div>
                 <div className="font-mono text-sm font-medium mt-0.5 text-emerald-700 dark:text-emerald-400">
                   {(() => {
-                    const cn = currentMasterItem.cn_uom || '';
-                    const en = currentMasterItem.en_uom || currentMasterItem.uom || '';
+                    const cn = currentMasterItem.cn_uom || currentMasterItem.base_unit_src || '';
+                    const en = currentMasterItem.en_uom || currentMasterItem.base_unit || currentMasterItem.q || '';
                     if (cn && en) return `${cn} / ${en}`;
                     return cn || en || '-';
                   })()}

@@ -136,14 +136,19 @@ export function roleLabel(user: AuthUser | null | undefined, lang: 'ID' | 'EN' |
  * Map a tx_code 41 (MRO dashboard) row into the MroRecord shape the table renders.
  * Keeps gr_id / wip_id (needed by tx_code 43 & 44) plus the raw API fields.
  */
+/** Convert an ISO timestamp (e.g. "2026-12-28T16:00:00.000Z") to a YYYY-MM-DD date in WIB (Asia/Jakarta). */
+function wibDateStr(input: any): string {
+  if (!input) return '';
+  const d = new Date(input);
+  if (isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(d);
+}
+
 function mapDashboardRowToRecord(r: any): MroRecord {
   const grId = Number(r.gr_id);
   const wipId = Number(r.wip_id);
   const receiptDate = r.receipt_date ? new Date(r.receipt_date) : null;
   const validDate = receiptDate && !isNaN(receiptDate.getTime()) ? receiptDate : null;
-  const dateStr = validDate
-    ? `${validDate.getFullYear()}-${String(validDate.getMonth() + 1).padStart(2, '0')}-${String(validDate.getDate()).padStart(2, '0')}`
-    : '';
   const wasteScrap = r.waste_scrap;
   const status = typeof wasteScrap === 'string' && wasteScrap.trim() ? wasteScrap : 'In use';
   return {
@@ -156,10 +161,12 @@ function mapDashboardRowToRecord(r: any): MroRecord {
     dept_name: r.department_name || '',
     department_id: r.department_id || 0,
     issuedNo: r.receipt_no || '',
-    date: dateStr,
+    date: wibDateStr(r.receipt_date),
     itemNo: r.item_no_src || '',
+    nameEN: r.item_desc || '',
+    nameCN: r.item_desc_src || '',
     uom: r.base_unit || r.q || r.base_unit_src || 'PCS',
-    qty: Number(r.total_pro) || 0,
+    qty: Number(r.total_pro || r.qty || 0),
     applicant: r.logged || '',
     location: r.warehouse || '',
     status,
