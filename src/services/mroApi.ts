@@ -658,8 +658,11 @@ export const mroApi = {
 
   async searchMroItems(q: string = '', limit: number = 50): Promise<{ items: any[]; total: number }> {
     if (!USE_MOCK) {
-      const res = await postTx<{ data: any[]; total?: number }>(TX.MRO_SEARCH, { q, limit });
-      const rawList = res.data || [];
+      const res = await postTx<any>(TX.MRO_SEARCH, { q, limit });
+      if (res && res.status && res.status !== 'OK') {
+        throw new Error(res.message || res.error || `Search failed: ${res.status}`);
+      }
+      const rawList = res?.data || [];
       return { items: rawList.map(mapTxItemToMasterItem), total: res.total ?? rawList.length };
     }
     // Mock mode: return dummy MRO data rows
@@ -669,8 +672,11 @@ export const mroApi = {
 
   async getMroDashboardItems(q: string = '', scope: string = 'MY_DEPT'): Promise<{ items: any[]; total: number }> {
     if (!USE_MOCK) {
-      const res = await postTx<{ data: any[]; total?: number }>(TX.MRO_DASHBOARD, { scope, q });
-      const rawList = res.data || [];
+      const res = await postTx<any>(TX.MRO_DASHBOARD, { scope, q });
+      if (res && res.status && res.status !== 'OK') {
+        throw new Error(res.message || res.error || `Dashboard failed: ${res.status}`);
+      }
+      const rawList = res?.data || [];
       const parsed = rawList.map(mapDashboardRowToRecord);
       return { items: parsed, total: res.total ?? rawList.length };
     }
@@ -701,8 +707,11 @@ export const mroApi = {
 
   async insertMroData(payload: { receipt_no: string; receipt_date: string; qty: number; warehouse: string; item_id: number }): Promise<{ good_receipt: any; wip: any }> {
     if (!USE_MOCK) {
-      const res = await postTx<{ data: { good_receipt: any; wip: any } }>(TX.MRO_INSERT, payload);
-      return res.data || { good_receipt: {}, wip: {} };
+      const res = await postTx<any>(TX.MRO_INSERT, payload);
+      if (res && res.status && res.status !== 'OK') {
+        throw new Error(res.message || res.error || `Insert failed: ${res.status}`);
+      }
+      return res?.data || { good_receipt: {}, wip: {} };
     }
     // Mock
     const grId = Date.now();
@@ -718,8 +727,11 @@ export const mroApi = {
       if (typeof gr_id !== 'number' || typeof wip_id !== 'number' || typeof qty !== 'number' || qty <= 0) {
         throw new Error('Invalid gr_id, wip_id, or qty: must be positive numbers');
       }
-      const res = await postTx<{ data: { good_receipt: any; wip: any } }>(TX.MRO_UPDATE, { gr_id: Number(gr_id), wip_id: Number(wip_id), qty: Number(qty) });
-      return res.data || { good_receipt: {}, wip: {} };
+      const res = await postTx<any>(TX.MRO_UPDATE, { gr_id: Number(gr_id), wip_id: Number(wip_id), qty: Number(qty) });
+      if (res && res.status && res.status !== 'OK') {
+        throw new Error(res.message || res.error || `Update failed: ${res.status}`);
+      }
+      return res?.data || { good_receipt: {}, wip: {} };
     }
     // Mock
     return {
@@ -733,8 +745,11 @@ export const mroApi = {
       if (typeof gr_id !== 'number' || typeof wip_id !== 'number') {
         throw new Error('Invalid gr_id or wip_id: must be numbers');
       }
-      const res = await postTx<{ data: { deleted_good_receipt: any; deleted_wip: any } }>(TX.MRO_DELETE, { gr_id: Number(gr_id), wip_id: Number(wip_id) });
-      return res.data || { deleted_good_receipt: {}, deleted_wip: {} };
+      const res = await postTx<any>(TX.MRO_DELETE, { gr_id: Number(gr_id), wip_id: Number(wip_id) });
+      if (res && res.status && res.status !== 'OK') {
+        throw new Error(res.message || res.error || `Delete failed: ${res.status}`);
+      }
+      return res?.data || { deleted_good_receipt: {}, deleted_wip: {} };
     }
     // Mock
     return {
