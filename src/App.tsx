@@ -1073,6 +1073,8 @@ export default function App() {
       passwordPlaceholder: 'Password', signin: 'Sign In', demoMode: 'Simulasi Role (Demo)',
       demoHint: 'Mode demo: role dipilih manual. Mode API: role dari server.', recaptcha: 'Protected by Google reCAPTCHA v3',
       invalidEmail: 'Format email tidak valid', invalidPassword: 'Password wajib diisi', loginFailed: 'Login gagal. Periksa kredensial Anda.',
+      invalidCredentials: 'Email atau password salah. Silakan coba lagi.',
+      networkError: 'Gagal terhubung ke server. Silakan coba lagi nanti.',
       loginBtn: 'Login', logoutBtn: 'Logout'
     },
     EN: {
@@ -1080,6 +1082,8 @@ export default function App() {
       passwordPlaceholder: 'Password', signin: 'Sign In', demoMode: 'Role Simulation (Demo)',
       demoHint: 'Demo mode: role selected manually. API mode: role from server.', recaptcha: 'Protected by Google reCAPTCHA v3',
       invalidEmail: 'Invalid email format', invalidPassword: 'Password is required', loginFailed: 'Login failed. Check your credentials.',
+      invalidCredentials: 'Invalid email or password. Please try again.',
+      networkError: 'Failed to connect to the server. Please try again later.',
       loginBtn: 'Login', logoutBtn: 'Logout'
     },
     CN: {
@@ -1087,6 +1091,8 @@ export default function App() {
       passwordPlaceholder: '密码', signin: '登录', demoMode: '角色模拟 (演示)',
       demoHint: '演示模式：手动选择角色。API 模式：角色来自服务器。', recaptcha: '由 Google reCAPTCHA v3 保护',
       invalidEmail: '邮箱格式无效', invalidPassword: '密码不能为空', loginFailed: '登录失败。请检查您的凭据。',
+      invalidCredentials: '邮箱或密码错误，请重试。',
+      networkError: '连接服务器失败，请稍后重试。',
       loginBtn: '登录', logoutBtn: '退出'
     }
   }[lang];

@@ -19,6 +19,8 @@ interface AuthModalProps {
     invalidEmail: string;
     invalidPassword: string;
     loginFailed?: string;
+    invalidCredentials?: string;
+    networkError?: string;
   };
   theme: 'light' | 'dark';
 }
@@ -67,8 +69,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       sessionStorage.setItem('mro-auth-token', res.token);
       onAuth(deptFromUser(res.user), res.user.email, res.user);
     } catch (err: any) {
-      // Tampilkan error API jika VITE_USE_MOCK=false
-      setApiError(err?.message || 'Login failed');
+      const msg = err?.message || '';
+      if (msg.includes('401') || msg.toLowerCase().includes('unauthorized')) {
+        setApiError(t.invalidCredentials || 'Invalid email or password.');
+      } else if (msg.includes('Failed to fetch') || msg.includes('network')) {
+        setApiError(t.networkError || 'Failed to connect to server.');
+      } else {
+        setApiError(msg || t.loginFailed || 'Login failed.');
+      }
     } finally {
       setIsSubmitting(false);
     }
