@@ -54,6 +54,14 @@ export interface MasterItem {
   is_active?: boolean;
   item_no?: string;
   item_no_src?: string;
+  item_id?: number;
+  qty_akhir?: number;
+  availableQty?: number;
+  available_qty?: number;
+  item_desc?: string;
+  item_desc_src?: string;
+  q?: string;
+  base_unit?: string;
 }
 
 export interface MroRecord {
@@ -161,26 +169,38 @@ function mapTxItemToMasterItem(raw: any): MasterItem {
   const itemNo = raw.item_no_src || raw.item_no || raw.itemNo || raw.code || '';
   const nameEN = raw.item_desc || raw.item_desc_src || raw.nameEN || '';
   const nameCN = raw.item_desc_src || raw.nameCN || '';
+  // tx_code 40 returns qty_akhir as string (e.g. "6.00000") — parse to number, never default to 100.
+  const qtyRaw = raw.qty_akhir !== undefined && raw.qty_akhir !== null ? Number(raw.qty_akhir) : NaN;
+  const qty = Number.isFinite(qtyRaw) ? qtyRaw : 0;
+  const enUom = raw.base_unit || raw.q || '';
   return {
     code: itemNo,
     item_no: itemNo,
     item_no_src: raw.item_no_src,
+    item_id: Number(raw.item_id),
+    qty_akhir: qty,
+    availableQty: qty,
+    available_qty: qty,
     category: raw.item_category || '',
     item_category: raw.item_category || '',
-    uom: raw.base_unit || raw.q || raw.base_unit_src || raw.uom || 'PCS',
-    availQty: 100,
+    uom: enUom || raw.base_unit_src || raw.uom || 'PCS',
+    availQty: qty,
     warehouse: 'TMAI-001',
     lots: ['LOT-' + itemNo + '-001'],
     lotControlled: true,
-    initialStock: 100,
+    initialStock: qty,
     nameEN,
     nameCN,
     nameID: nameEN,
     descriptionID: nameEN,
     descriptionEN: nameEN,
     descriptionCN: nameCN,
-    cn_uom: raw.base_unit_src,
-    en_uom: raw.base_unit,
+    cn_uom: raw.base_unit_src || '',
+    en_uom: enUom,
+    item_desc: raw.item_desc || '',
+    item_desc_src: raw.item_desc_src || '',
+    q: raw.q || '',
+    base_unit: raw.base_unit || '',
     item_type: raw.item_type,
     inc_ref_target: raw.inc_ref_target,
     insw_item_name: raw.insw_item_name,
@@ -349,7 +369,7 @@ export function getAvailableQty(
 ): number {
   const code = (itemNo ?? '').toString().trim().toUpperCase();
   const master = masterItems[itemNo] ?? masterItems[code];
-  const initialStock = Number((master as any)?.initialStock ?? (master as any)?.availQty ?? (master as any)?.available_qty ?? 100);
+  const initialStock = Number((master as any)?.initialStock ?? (master as any)?.availQty ?? (master as any)?.available_qty ?? 0);
   let totalIssued = 0;
   for (const r of records as any[]) {
     const recCode = (r?.itemNo ?? r?.item_no ?? r?.itemCode ?? '').toString().trim().toUpperCase();

@@ -1813,7 +1813,14 @@ export default function App() {
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-[11px] font-bold" style={{ color: 'var(--color-text-link)' }}>{code}</span>
                         <span className="text-[10px] font-bold whitespace-nowrap text-emerald-700 dark:text-emerald-400">
-                          {t.availableQty}: {getAvailableQty(code, mroRecords, masterItems)} {(() => { const cn = item.cn_uom || item.cn_uom_src || ''; const en = item.en_uom || item.base_unit || item.q || item.en_uom_src || ''; return (cn && en) ? `${cn} / ${en}` : (cn || en || ''); })()}
+                          {t.availableQty}: {(() => {
+                            if (!USE_MOCK) {
+                              const qRaw = (item as any).qty_akhir ?? (item as any).availableQty ?? (item as any).available_qty;
+                              const q = qRaw !== undefined && qRaw !== null ? Number(qRaw) : 0;
+                              return Number.isFinite(q) ? q : 0;
+                            }
+                            return getAvailableQty(code, mroRecords, masterItems);
+                          })()} {(() => { const cn = (item as any).cn_uom || (item as any).cn_uom_src || (item as any).base_unit_src || ''; const en = (item as any).en_uom || (item as any).base_unit || (item as any).q || (item as any).en_uom_src || ''; return (cn && en) ? `${cn} / ${en}` : (cn || en || ''); })()}
                         </span>
                       </div>
                       <div className="text-[10px] leading-snug mt-0.5 text-slate-800 dark:text-slate-100">
