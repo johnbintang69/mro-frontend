@@ -1,4 +1,4 @@
-import { USE_MOCK, setAuthToken, setServerTime, type AuthUser } from './services/env';
+import { USE_MOCK, setAuthToken, setServerTime, getAuthToken, type AuthUser } from './services/env';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   ArrowLeft,
@@ -633,15 +633,48 @@ export default function App() {
   const isDarkMode = theme === 'dark';
 
   // MRO Data table — always re-fetched from tx_code: 41 (scope MY_DEPT)
-  const refreshMroTable = async (q: string = '') => {
-    try {
-      const { items } = await mroApi.getMroDashboardItems(q, 'MY_DEPT');
-      setMroRecords(items as any);
-    } catch (err) {
-      console.error('Failed to load MRO dashboard (tx_code 41):', err);
-      showToast(lang === 'ID' ? 'Gagal memuat data MRO.' : lang === 'EN' ? 'Failed to load MRO data.' : '加载 MRO 数据失败。');
-    }
-  };
+    const refreshMroTable = async (q: string = '') => {
+      try {
+        const { items } = await mroApi.getMroDashboardItems(q, 'MY_DEPT');
+        setMroRecords(items as any);
+      } catch (err) {
+        console.error('Failed to load MRO dashboard (tx_code 41):', err);
+        showToast(lang === 'ID' ? 'Gagal memuat data MRO.' : lang === 'EN' ? 'Failed to load MRO data.' : '加载 MRO 数据失败。');
+      }
+    };
+
+    // Reset ALL MRO Data state immediately on logout / auth loss (no dept data leakage).
+    const resetMroState = () => {
+      setMroRecords([]);
+      setSelectedId(null);
+      setSearchResults([]);
+      setSelectedItem(null);
+      setSelectedItemObj(null);
+      setShowItemList(false);
+      setItemQuery('');
+    };
+
+    // Fetch Item Master (tx_code: 30) and merge into masterItems so KATEGORI BARANG
+    // lookup works even if the user never opened the Item Master tab.
+    const refreshMasterItems = async (limit: number = 1000) => {
+      try {
+        const { items } = await mroApi.checkItems('', limit);
+        if (!Array.isArray(items) || items.length === 0) return;
+        const map: Record<string, any> = {};
+        for (const it of items) {
+          if (!it) continue;
+          const id = it.item_id != null ? String(it.item_id) : '';
+          const no = it.item_no || it.code || '';
+          const src = it.item_no_src || '';
+          if (id) map[id] = { ...(map[id] || {}), ...it };
+          if (no) map[no] = { ...(map[no] || {}), ...it };
+          if (src) map[src] = { ...(map[src] || {}), ...it };
+        }
+        setMasterItems(prev => ({ ...mroApi.getMasterItems(), ...prev, ...map }));
+      } catch (err) {
+        console.error('Failed to load Item Master (tx_code 30):', err);
+      }
+    };
 
   // Persistence: Update sessionStorage whenever login session changes
   useEffect(() => {
@@ -688,9 +721,19 @@ export default function App() {
 
   useEffect(() => {
     const fetchData = async () => {
+      // Only fetch when the session is actually authenticated (token + user).
+      const token = getAuthToken();
+      if (!isAuthenticated || !authUser || !token) {
+        resetMroState();
+        return;
+      }
       try {
         const jsTime = await mroApi.getJumpserverTime();
         await refreshMroTable();
+        // Ensure KATEGORI BARANG lookup data exists even if user never opened Item Master tab.
+        if (Object.keys(masterItems || {}).length === 0) {
+          await refreshMasterItems();
+        }
         setJumpserverTime(new Date(jsTime));
       } catch (err) {
         console.error("Fetch error:", err);
@@ -702,7 +745,8 @@ export default function App() {
       setJumpserverTime(new Date());
     }, 1000);
     return () => clearInterval(timer);
-  }, []);
+    // Re-fetch whenever the authenticated user / department changes (login, logout, switch dept)
+  }, [isAuthenticated, authUser, activeDept]);
 
   const toggleTheme = () => {
     const next = theme === 'light' ? 'dark' : 'light';
@@ -1432,6 +1476,8 @@ export default function App() {
                           clearSession();
                           setAuthToken('');
                           setServerTime('');
+                          setAuthUser(null);
+                          resetMroState();
                           setAuthTransition(null);
                         }, 700);
                       }}
@@ -1529,6 +1575,8 @@ export default function App() {
                       clearSession();
                       setAuthToken('');
                       setServerTime('');
+                      setAuthUser(null);
+                      resetMroState();
                       setAuthTransition(null);
                     }, 700);
                   }}
@@ -1740,6 +1788,14 @@ export default function App() {
                   const age = getAgeStatus(rec.createdAtMs);
                   const isSelected = selectedId === rec.id;
                   const item = masterItems[rec.itemNo];
+                  // KATEGORI BARANG via Item Master lookup (tx_code: 30)
+                  // Backend tx_code: 41 sends item_id AND item_no_src; match both,
+                  // plus item_no / code fallback. Show '—' only if nothing found.
+                  const masterByItemId = masterItems[String(rec.item_id)] || {};
+                  const masterByNoSrc = masterItems[String(rec.item_no_src || rec.itemNo)] || {};
+                  const masterLookup = masterByItemId || masterByNoSrc || masterItems[rec.itemNo] || {};
+                  const masterType = masterLookup.item_type || masterLookup.item_category || masterLookup.category || '';
+                  const rowCategory = rec.item_type || rec.item_category || masterType || '—';
                   return (
                     <tr key={rec.id} onClick={() => setSelectedId(rec.id)}
                         className="cursor-pointer transition-colors"
@@ -1778,8 +1834,10 @@ export default function App() {
                       </td>
                       <td className="px-4 py-3.5 text-left align-middle">
                         {(() => {
-                          const code = item?.item_category || (typeof item?.category === 'string' && item.category.startsWith('IC') ? item.category : '');
-                          const cat = code ? ITEM_CATEGORY_LABELS[code] : null;
+                          if (!rowCategory || rowCategory === '—') {
+                            return <span style={{ color: 'var(--color-text-secondary)' }}>—</span>;
+                          }
+                          const cat = ITEM_CATEGORY_LABELS[rowCategory];
                           if (cat) {
                             return (
                               <div className="flex flex-col leading-tight">
@@ -1788,7 +1846,7 @@ export default function App() {
                               </div>
                             );
                           }
-                          return <span style={{ color: 'var(--color-text-secondary)' }}>{item?.category ?? '—'}</span>;
+                          return <span style={{ color: 'var(--color-text-primary)' }}>{rowCategory}</span>;
                         })()}
                       </td>
                       <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
