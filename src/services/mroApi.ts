@@ -102,14 +102,23 @@ export function deptFromUser(user: AuthUser | null | undefined): string {
   return upper === 'ADMINISTRATOR' ? 'ADMIN ONLY' : upper;
 }
 
-/** Human-readable badge label for the logged-in user's role. */
+/**
+ * Human-readable badge label for the logged-in user's role.
+ * - PMC_ADMIN -> "Admin PMC"
+ * - NORMAL_USER in PMC -> "PMC Normal User"
+ * - NORMAL_USER in other departments (IT, QA, etc.) -> "Normal User"
+ */
 export function roleLabel(user: AuthUser | null | undefined, lang: 'ID' | 'EN' | 'CN'): string {
   if (!user) return '';
   if (isPmcAdmin(user.rbac_role, user.dept_name)) {
     return { ID: 'Admin PMC', EN: 'Admin PMC', CN: 'PMC 管理员' }[lang];
   }
   if (isNormalUser(user.rbac_role)) {
-    return { ID: 'PMC Normal User', EN: 'PMC Normal User', CN: 'PMC 普通用户' }[lang];
+    const deptUpper = (user.dept_name || user.department_id || '').toUpperCase();
+    const isPmcDept = deptUpper === 'PMC' || deptUpper === 'ADMIN-PMC';
+    return isPmcDept
+      ? { ID: 'PMC Normal User', EN: 'PMC Normal User', CN: 'PMC 普通用户' }[lang]
+      : { ID: 'Normal User', EN: 'Normal User', CN: '普通用户' }[lang];
   }
   return user.rbac_role || user.dept_name || '';
 }
