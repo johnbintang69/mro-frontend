@@ -704,7 +704,7 @@ export default function App() {
     // Fallback: any other activeDept -> MRO Data.
     const accessMap: Record<string, string[]> = {
       waste: ['GA', 'EHS', 'ADMIN ONLY'],
-      master: ['PMC', 'PMC-CELL', 'PMC-MODULE', 'ADMIN ONLY'],
+      master: ['ADMIN-PMC', 'ADMIN ONLY'],
       // User Management dinonaktifkan (dikelola di iWeb) — arahkan semua role ke 'mro'.
       users: [],
     };
@@ -1343,27 +1343,34 @@ export default function App() {
                 ))}
               </div>
               {isAuthenticated && (
-                <div className="flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs border glass-pill"
-                     style={{
-                       backgroundColor: isDarkMode ? undefined : 'var(--color-bg-page)',
-                       borderColor: isDarkMode ? undefined : 'var(--color-border)',
-                       color: isDarkMode ? undefined : 'var(--color-text-primary)'
-                     }}>
-                  <User size={14} style={{ color: 'var(--color-text-secondary)' }} />
-                  <span className="font-medium" style={{ color: 'var(--color-text-secondary)' }}>{USE_MOCK ? t.loginDept : t.deptReadOnly}</span>
-                  {USE_MOCK ? (
-                    <CustomSelect
-                      value={activeDept}
-                      onChange={(val) => { setActiveDept(val as Department); setSelectedId(null); setCurrentPage(1); }}
-                      options={DEPARTMENTS.map(d => ({ value: d, label: d }))}
-                      className="!w-auto flex-1 min-w-0"
-                      triggerClassName="!bg-transparent !border-0 !px-0 !py-0 !text-xs font-bold font-mono !w-auto !min-w-0"
-                      triggerStyle={{ color: 'var(--color-primary)' }}
-                    />
-                  ) : (
-                    <span className="font-bold font-mono" style={{ color: 'var(--color-text-primary)' }}>{activeDept}</span>
-                  )}
-                </div>
+                <div className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs border glass-pill"
+                       style={{
+                         backgroundColor: isDarkMode ? undefined : 'var(--color-bg-page)',
+                         borderColor: isDarkMode ? undefined : 'var(--color-border)',
+                         color: isDarkMode ? undefined : 'var(--color-text-primary)'
+                       }}>
+                    <User size={14} style={{ color: 'var(--color-text-secondary)' }} />
+                    <span className="font-medium" style={{ color: 'var(--color-text-secondary)' }}>{USE_MOCK ? t.loginDept : t.deptReadOnly}</span>
+                    {USE_MOCK ? (
+                      <CustomSelect
+                        value={activeDept}
+                        onChange={(val) => { 
+                          setActiveDept(val as Department); 
+                          setSelectedId(null); 
+                          setCurrentPage(1); 
+                        }}
+                        options={DEPARTMENTS.map(d => ({ 
+                          value: d, 
+                          label: d === 'ADMIN-PMC' ? 'ADMIN-PMC (Admin PMC)' : d === 'PMC' ? 'PMC (User Biasa)' : d 
+                        }))}
+                        className="!w-auto flex-1 min-w-0"
+                        triggerClassName="!bg-transparent !border-0 !px-0 !py-0 !text-xs font-bold font-mono !w-auto !min-w-0"
+                        triggerStyle={{ color: 'var(--color-primary)' }}
+                      />
+                    ) : (
+                      <span className="font-bold font-mono" style={{ color: 'var(--color-text-primary)' }}>{activeDept}</span>
+                    )}
+                  </div >
               )}
               <button
                 className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-medium glass-pill"
@@ -1421,7 +1428,7 @@ export default function App() {
                   {t.tabWasteScrap}
                 </button>
               )}
-              {(activeDept === 'PMC' || activeDept === 'PMC-CELL' || activeDept === 'PMC-MODULE' || activeDept === 'ADMIN ONLY') && (
+              {(activeDept === 'ADMIN-PMC' || activeDept === 'ADMIN ONLY') && (
                 <button
                   onClick={() => setActiveTab('master')}
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap border ${activeTab === 'master' ? 'bg-blue-600 text-white border-blue-600 dark:bg-sky-500/60 dark:border-sky-400/40 dark:backdrop-blur-md' : (theme === 'light' ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200' : 'dark:bg-white/[0.12] dark:hover:bg-white/[0.20] dark:border-white/25 dark:text-slate-100 dark:backdrop-blur-md')}`}

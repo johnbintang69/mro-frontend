@@ -18,6 +18,7 @@ export const DEPARTMENTS: string[] = [
   'PLANNING',
   'PMC-CELL',
   'PMC-MODULE',
+  'ADMIN-PMC',  // Simulasi: PMC Admin (full access Item Master Management)
   'PROCUREMENT',
   'SALES',
   'WAREHOUSE',
@@ -81,8 +82,8 @@ import { USE_MOCK, API_BASE_URL, postTx, setAuthToken, setServerTime,
 export type RbacRole = 'PMC_ADMIN' | 'NORMAL_USER' | string;
 
 /** PMC_ADMIN -> full PMC rights; NORMAL_USER in PMC -> read/limited. */
-export const isPmcAdmin = (role: RbacRole | null | undefined): boolean =>
-  (role || '').toUpperCase() === 'PMC_ADMIN';
+export const isPmcAdmin = (role: RbacRole | null | undefined, dept?: string): boolean =>
+  (role || '').toUpperCase() === 'PMC_ADMIN' || (dept || '').toUpperCase() === 'ADMIN-PMC';
 
 export const isNormalUser = (role: RbacRole | null | undefined): boolean =>
   (role || '').toUpperCase() === 'NORMAL_USER';
@@ -94,7 +95,7 @@ export const isNormalUser = (role: RbacRole | null | undefined): boolean =>
  */
 export function deptFromUser(user: AuthUser | null | undefined): string {
   if (!user) return 'IT';
-  if (isPmcAdmin(user.rbac_role)) return 'PMC';
+  if (isPmcAdmin(user.rbac_role, user.dept_name)) return 'PMC';
   const dept = (user.dept_name || user.department_id || '').trim();
   if (!dept) return 'IT';
   const upper = dept.toUpperCase();
@@ -104,7 +105,7 @@ export function deptFromUser(user: AuthUser | null | undefined): string {
 /** Human-readable badge label for the logged-in user's role. */
 export function roleLabel(user: AuthUser | null | undefined, lang: 'ID' | 'EN' | 'CN'): string {
   if (!user) return '';
-  if (isPmcAdmin(user.rbac_role)) {
+  if (isPmcAdmin(user.rbac_role, user.dept_name)) {
     return { ID: 'Admin PMC', EN: 'Admin PMC', CN: 'PMC 管理员' }[lang];
   }
   if (isNormalUser(user.rbac_role)) {

@@ -47,7 +47,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     // Mock mode: role simulation dropdown is honored directly.
     if (USE_MOCK) {
-      onAuth(demoDept, email);
+      // Simulasi: dept 'ADMIN-PMC' = PMC Admin; 'PMC' = user PMC biasa (tanpa Item Master).
+      const isAdminPmc = demoDept === 'ADMIN-PMC';
+      const mockUser: AuthUser = {
+        email,
+        name: isAdminPmc ? 'Admin PMC' : demoDept,
+        department_id: demoDept,
+        dept_name: demoDept,
+        rbac_role: isAdminPmc ? 'PMC_ADMIN' : (demoDept === 'ADMIN ONLY' ? 'PMC_ADMIN' : 'NORMAL_USER'),
+      };
+      onAuth(demoDept, email, mockUser);
       return;
     }
 
@@ -115,7 +124,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             onChange={val => setDemoDept(val as Department)}
             options={[
               { value: 'IT', label: `${t.demoMode} (IT)` },
-              ...DEPARTMENTS.filter(d => d !== 'ADMIN ONLY').map(d => ({ value: d, label: d }))]}
+              ...DEPARTMENTS.filter(d => d !== 'ADMIN ONLY').map(d => ({
+                value: d,
+                label: d === 'ADMIN-PMC' ? 'ADMIN-PMC (Admin PMC)' : d === 'PMC' ? 'PMC (User Biasa)' : d,
+              }))]}
             placeholder={`${t.demoMode} (IT)`}
             triggerClassName="!rounded-xl !px-3 !py-2.5 !text-sm"
           />

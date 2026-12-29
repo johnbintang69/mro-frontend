@@ -5,7 +5,7 @@ import {
 import { PaginationToolbar } from './PaginationToolbar';
 import { TableLoadingRow } from './TableLoadingRow';
 import { CustomSelect } from './CustomSelect';
-import { mroApi } from '../services/mroApi';
+import { mroApi, isPmcAdmin } from '../services/mroApi';
 import { USE_MOCK } from '../services/env';
 import MASTER_SEED from '../data/masterItemsDummy.json';
 import { translateCnToEn, hasUntranslatedCjk } from '../data/cnEnDictionary';
@@ -135,7 +135,9 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
 
   /* ===== RBAC ===== */
   const isAdminOnly = currentDept === 'ADMIN ONLY';
-  const canUpdate = (currentDept === 'PMC' || isAdminOnly) && (rbacRole === 'PMC_ADMIN' || isAdminOnly);
+  // PMC admin: API mode -> rbac_role PMC_ADMIN; simulasi -> dept 'ADMIN-PMC'.
+  const isPmcAdminUser = isPmcAdmin(rbacRole, currentDept);
+  const canUpdate = isPmcAdminUser || isAdminOnly;
   const canCreate = isAdminOnly;
   const canDelete = isAdminOnly;
 
