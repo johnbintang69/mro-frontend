@@ -712,7 +712,8 @@ export default function App() {
       ? (activeDept === "ADMIN ONLY" ? (appliedFilters.adminDept === "ALL" || rec.dept === appliedFilters.adminDept) : rec.dept === activeDept)
       : (activeDept === "ADMIN ONLY" ? (appliedFilters.adminDept === "ALL" || getDeptName(rec) === appliedFilters.adminDept) : true);
 
-    const isDateMatch = rec.date >= appliedFilters.from && rec.date <= appliedFilters.to;
+    // Date filter: rows without a parseable date (empty string) must not be silently dropped.
+    const isDateMatch = !rec.date || (rec.date >= appliedFilters.from && rec.date <= appliedFilters.to);
     const isIssuedMatch = rec.issuedNo.toLowerCase().includes(appliedFilters.issuedNo.toLowerCase());
     const isItemMatch = rec.itemNo.toLowerCase().includes(appliedFilters.itemNo.toLowerCase());
     const isStatusMatch = appliedFilters.status === "ALL" || rec.status === appliedFilters.status;
