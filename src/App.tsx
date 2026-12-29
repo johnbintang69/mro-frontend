@@ -591,6 +591,17 @@ export default function App() {
   const t = I18N[lang];
   const isDarkMode = theme === 'dark';
 
+  // MRO Data table — always re-fetched from tx_code: 41 (scope MY_DEPT)
+  const refreshMroTable = async (q: string = '') => {
+    try {
+      const { items } = await mroApi.getMroDashboardItems(q, 'MY_DEPT');
+      setMroRecords(items as any);
+    } catch (err) {
+      console.error('Failed to load MRO dashboard (tx_code 41):', err);
+      showToast(lang === 'ID' ? 'Gagal memuat data MRO.' : lang === 'EN' ? 'Failed to load MRO data.' : '加载 MRO 数据失败。');
+    }
+  };
+
   // Persistence: Update sessionStorage whenever login session changes
   useEffect(() => {
     if (isAuthenticated) {
@@ -619,7 +630,7 @@ export default function App() {
   useEffect(() => {
     const handleMasterUpdate = () => {
       setMasterItems(mroApi.getMasterItems());
-      mroApi.listRecords().then((recs) => setMroRecords(recs)).catch(() => {});
+      refreshMroTable();
     };
     const onStorage = (e: StorageEvent) => {
       if (e.key === 'mro-master-items-v13') handleMasterUpdate();
@@ -637,11 +648,8 @@ export default function App() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [records, jsTime] = await Promise.all([
-          mroApi.listRecords(),
-          mroApi.getJumpserverTime()
-        ]);
-        setMroRecords(records);
+        const jsTime = await mroApi.getJumpserverTime();
+        await refreshMroTable();
         setJumpserverTime(new Date(jsTime));
       } catch (err) {
         console.error("Fetch error:", err);
@@ -899,30 +907,23 @@ export default function App() {
     
     setIsSubmitting(true);
     setTimeout(async () => {
-      const maxId = mroRecords.reduce((m, r) => Math.max(m, r.id), 0);
-      const created = issuedRows.map((row, i) => ({
-        id: maxId + i + 1,
-        dept: activeDept === 'ADMIN ONLY' ? 'ADMIN ONLY' : activeDept,
-        issuedNo: row.issuedNo,
-        date: row.issuedDate,
-        createdAtMs: Date.now(),
-        itemNo: selectedItem,
-        lotNo: masterItems[selectedItem]?.lots?.[0] ?? '-',
-        uom: masterItems[selectedItem]?.uom ?? 'PCS',
-        qty: Number(row.qty) || 0,
-        applicant: row.applicant,
-        location: row.storeLoc,
-        status: 'In use' as const,
-      }));
-      
-      // Persist to storage so refresh / other tabs see it (and Waste/Scrap queue stays consistent)
+      // Call insertMroData (tx_code: 42) for each row
       try {
-        await Promise.all(created.map(rec => mroApi.addRecord(rec)));
-        const fresh = await mroApi.listRecords();
-        setMroRecords(fresh);
-      } catch {
-        // fallback: at least update UI
-        setMroRecords(prev => [...created, ...prev]);
+        for (const row of issuedRows) {
+          const item = masterItems[selectedItem!];
+          const payload = {
+            receipt_no: row.issuedNo,
+            receipt_date: row.issuedDate,
+            qty: Number(row.qty),
+            warehouse: row.storeLoc || 'TMAI-001',
+            item_id: Number(item?.id || item?.item_id || 0),
+          };
+          await mroApi.insertMroData(payload);
+        }
+        await refreshMroTable();
+      } catch (err) {
+        console.error('Failed to insert MRO data:', err);
+        showToast(lang === 'ID' ? 'Gagal menyimpan data MRO.' : lang === 'EN' ? 'Failed to save MRO data.' : '保存 MRO 数据失败。');
       }
       
       setIsAddModalOpen(false);
@@ -966,103 +967,20 @@ export default function App() {
     setIsSubmitting(true);
     setTimeout(async () => {
       try {
-        if (isPartialScrap) {
-          // CONDITION B — Auto-split: keep remainder as In use, create a new scrap record
-          const remainderQty = origQty - newQty;
-          const updatedOld: MroRecord = {
-            ...target,
-            status: 'In use',
-            applicant: editApplicant || target.applicant,
-            location: editStoreLoc || target.location,
-            qty: remainderQty,
-          };
-
-          // Build unique split issuedNo: <originalIssuedNo>-S1, -S2, ...
-          const baseIssued = target.issuedNo || `ISS-${target.id}`;
-          const splitRegex = new RegExp(`^${baseIssued.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-S(\\d+)$`);
-          let maxS = 0;
-          for (const r of mroRecords) {
-            const m = (r.issuedNo || '').match(splitRegex);
-            if (m) maxS = Math.max(maxS, parseInt(m[1], 10));
-          }
-          const newIssuedNo = `${baseIssued}-S${maxS + 1}`;
-
-          const now = new Date();
-          const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-          const newId = (Date.now() % 1000000000) + Math.floor(Math.random() * 1000);
-          const newScrapRecord: MroRecord = {
-                      id: newId,
-                      dept: target.dept,
-                      issuedNo: newIssuedNo,
-                      date: todayStr,
-                      createdAtMs: Date.now(),
-                      itemNo: target.itemNo,
-                      lotNo: target.lotNo,
-                      uom: target.uom,
-                      qty: newQty,
-                      applicant: editApplicant || target.applicant,
-                      location: editStoreLoc || target.location,
-                      status: editStatus,
-                    };
-
-          await mroApi.updateRecord(updatedOld);
-          await mroApi.addRecord(newScrapRecord);
-          const fresh = await mroApi.listRecords();
-          setMroRecords(fresh);
-        } else {
-          // CONDITION A — Full update (normal behavior)
-          const updated: MroRecord = {
-            ...target,
-            status: editStatus,
-            applicant: editApplicant || target.applicant,
-            location: editStoreLoc || target.location,
-            qty: newQty,
-          };
-          await mroApi.updateRecord(updated);
-          const fresh = await mroApi.listRecords();
-          setMroRecords(fresh);
-        }
-      } catch {
-        // fallback: apply local optimistic update
-        if (isPartialScrap) {
-          const remainderQty = origQty - newQty;
-          const baseIssued = target.issuedNo || `ISS-${target.id}`;
-          const splitRegex = new RegExp(`^${baseIssued.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-S(\\d+)$`);
-          let maxS = 0;
-          for (const r of mroRecords) {
-            const m = (r.issuedNo || '').match(splitRegex);
-            if (m) maxS = Math.max(maxS, parseInt(m[1], 10));
-          }
-          const newIssuedNo = `${baseIssued}-S${maxS + 1}`;
-          const now = new Date();
-          const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-          const newId = (Date.now() % 1000000000) + Math.floor(Math.random() * 1000);
-          const newScrapRecord: MroRecord = {
-                      ...target,
-                      id: newId,
-                      issuedNo: newIssuedNo,
-                      date: todayStr,
-                      createdAtMs: Date.now(),
-                      qty: newQty,
-                      status: editStatus,
-                      applicant: editApplicant || target.applicant,
-                      location: editStoreLoc || target.location,
-                    };
-          setMroRecords(prev => [
-            newScrapRecord,
-            ...prev.map(r => String(r.id) === String(selectedId)
-              ? { ...r, status: 'In use' as const, qty: remainderQty, applicant: editApplicant || r.applicant, location: editStoreLoc || r.location }
-              : r),
-          ]);
-        } else {
-          setMroRecords(prev => prev.map(r => String(r.id) === String(selectedId)
-            ? { ...r, status: editStatus, applicant: editApplicant || r.applicant, location: editStoreLoc || r.location, qty: newQty }
-            : r));
-        }
+        // Full update using tx_code: 43
+        await mroApi.updateMroQty({
+          gr_id: Number(target.gr_id),
+          wip_id: Number(target.wip_id),
+          qty: newQty
+        });
+        await refreshMroTable();
+        setIsEditModalOpen(false);
+        setSelectedId(null);
+        showToast(t.updateSuccess || 'Data berhasil diperbarui');
+      } catch (err) {
+        console.error('Failed to update MRO qty:', err);
+        showToast(lang === 'ID' ? 'Gagal memperbarui data MRO.' : lang === 'EN' ? 'Failed to update MRO data.' : '更新 MRO 数据失败。');
       }
-      setIsEditModalOpen(false);
-      setSelectedId(null);
-      showToast(t.updateSuccess);
       setIsSubmitting(false);
     }, 450);
   };
@@ -2009,14 +1927,28 @@ export default function App() {
         })()}
         onConfirm={() => {
           if (!deleteTargetId) return;
+          const targetRec = mroRecords.find(r => r.id === deleteTargetId);
+          if (!targetRec) {
+            setShowDeleteModal(false);
+            return;
+          }
           setShowDeleteModal(false);
           setIsSubmitting(true);
-          setTimeout(() => {
-            mroApi.deleteRecord(deleteTargetId).then(() => {
-              setMroRecords(prev => prev.filter(r => r.id !== deleteTargetId));
+          setTimeout(async () => {
+            try {
+              await mroApi.deleteMroData({
+                gr_id: Number(targetRec.gr_id),
+                wip_id: Number(targetRec.wip_id),
+              });
+              await refreshMroTable();
               setSelectedId(null);
               setDeleteTargetId(null);
-            }).catch(() => {}).finally(() => setIsSubmitting(false));
+            } catch (err) {
+              console.error('Failed to delete MRO data (tx_code 44):', err);
+              showToast(lang === 'ID' ? 'Gagal menghapus data MRO.' : lang === 'EN' ? 'Failed to delete MRO data.' : '删除 MRO 数据失败。');
+            } finally {
+              setIsSubmitting(false);
+            }
           }, 450);
         }}
         onCancel={() => {

@@ -27,6 +27,11 @@ export const TX = {
   LOGIN: 20,
   PMC_CHECK_ITEM: 30,
   PMC_UPDATE_ITEM: 35,
+  MRO_SEARCH: 40,
+  MRO_DASHBOARD: 41,
+  MRO_INSERT: 42,
+  MRO_UPDATE: 43,
+  MRO_DELETE: 44,
 } as const;
 
 /** RBAC roles returned by the backend (`user.rbac_role`). */

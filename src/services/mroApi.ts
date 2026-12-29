@@ -69,8 +69,8 @@ export interface MroRecord {
   status: string;
   createdAtMs: number;
   outboundValidated?: boolean;
-  outboundValidatedBy?: string;
-  outboundValidatedAt?: string;
+  gr_id?: number;  // new: gr_id from tx_code 41
+  wip_id?: number;  // new: wip_id from tx_code 41
   [key: string]: any;
 }
 
@@ -124,6 +124,39 @@ export function roleLabel(user: AuthUser | null | undefined, lang: 'ID' | 'EN' |
 }
 
 /** Normalize a raw /tx item payload into the MasterItem row shape. */
+/**
+ * Map a tx_code 41 (MRO dashboard) row into the MroRecord shape the table renders.
+ * Keeps gr_id / wip_id (needed by tx_code 43 & 44) plus the raw API fields.
+ */
+function mapDashboardRowToRecord(r: any): MroRecord {
+  const grId = Number(r.gr_id);
+  const wipId = Number(r.wip_id);
+  const receiptDate = r.receipt_date ? new Date(r.receipt_date) : null;
+  const validDate = receiptDate && !isNaN(receiptDate.getTime()) ? receiptDate : null;
+  const dateStr = validDate
+    ? `${validDate.getFullYear()}-${String(validDate.getMonth() + 1).padStart(2, '0')}-${String(validDate.getDate()).padStart(2, '0')}`
+    : '';
+  const wasteScrap = r.waste_scrap;
+  const status = typeof wasteScrap === 'string' && wasteScrap.trim() ? wasteScrap : 'In use';
+  return {
+    ...r,
+    // React key / row selection: unique per (gr_id, wip_id)
+    id: grId,
+    gr_id: grId,
+    wip_id: wipId,
+    dept: r.department_id || '',
+    issuedNo: r.receipt_no || '',
+    date: dateStr,
+    itemNo: r.item_no_src || '',
+    uom: r.base_unit || r.q || r.base_unit_src || 'PCS',
+    qty: Number(r.total_pro) || 0,
+    applicant: r.logged || '',
+    location: r.warehouse || '',
+    status,
+    createdAtMs: validDate ? validDate.getTime() : Date.now(),
+  };
+}
+
 function mapTxItemToMasterItem(raw: any): MasterItem {
   const itemNo = raw.item_no_src || raw.item_no || raw.itemNo || raw.code || '';
   const nameEN = raw.item_desc || raw.item_desc_src || raw.nameEN || '';
@@ -134,7 +167,7 @@ function mapTxItemToMasterItem(raw: any): MasterItem {
     item_no_src: raw.item_no_src,
     category: raw.item_category || '',
     item_category: raw.item_category || '',
-    uom: raw.base_unit || raw.base_unit_src || raw.uom || 'PCS',
+    uom: raw.base_unit || raw.q || raw.base_unit_src || raw.uom || 'PCS',
     availQty: 100,
     warehouse: 'TMAI-001',
     lots: ['LOT-' + itemNo + '-001'],
@@ -601,6 +634,93 @@ export const mroApi = {
     throw new Error('Mock update not implemented');
   },
 
+  async searchMroItems(q: string = '', limit: number = 50): Promise<{ items: any[]; total: number }> {
+    if (!USE_MOCK) {
+      const res = await postTx<{ data: any[]; total?: number }>(TX.MRO_SEARCH, { q, limit });
+      const rawList = res.data || [];
+      return { items: rawList.map(mapTxItemToMasterItem), total: res.total ?? rawList.length };
+    }
+    // Mock mode: return dummy MRO data rows
+    const mockItems = Object.values(MASTER_ITEMS).slice(0, limit);
+    return { items: mockItems, total: mockItems.length };
+  },
+
+  async getMroDashboardItems(q: string = '', scope: string = 'MY_DEPT'): Promise<{ items: any[]; total: number }> {
+    if (!USE_MOCK) {
+      const res = await postTx<{ data: any[]; total?: number }>(TX.MRO_DASHBOARD, { scope, q });
+      const rawList = res.data || [];
+      const parsed = rawList.map(mapDashboardRowToRecord);
+      return { items: parsed, total: res.total ?? rawList.length };
+    }
+    // Mock: return dummy rows with gr_id/wip_id as numbers
+    const mock = [];
+    for (let i = 0; i < (q ? 5 : 3); i++) {
+      mock.push({
+        gr_id: i + 1,
+        wip_id: i + 1,
+        session_id: `SES-${i}`,
+        receipt_date: new Date(Date.now() - i * 86400000).toISOString(),
+        receipt_no: `RCPT-${i}`,
+        item_id: i + 1,
+        item_no_src: `ITEM${i + 1}`,
+        item_desc_src: `Item ${i + 1}`,
+        item_desc: `Item Deskripsi ${i + 1}`,
+        total_pro: 10 * (i + 1),
+        base_unit_src: 'PCS',
+        base_unit: 'PCS',
+        warehouse: 'WH-' + String.fromCharCode(65 + i),
+        logged: 'John Doe',
+        waste_scrap: false,
+        department_id: 'PMC',
+      });
+    }
+    return { items: mock, total: mock.length };
+  },
+
+  async insertMroData(payload: { receipt_no: string; receipt_date: string; qty: number; warehouse: string; item_id: number }): Promise<{ good_receipt: any; wip: any }> {
+    if (!USE_MOCK) {
+      const res = await postTx<{ data: { good_receipt: any; wip: any } }>(TX.MRO_INSERT, payload);
+      return res.data || { good_receipt: {}, wip: {} };
+    }
+    // Mock
+    const grId = Date.now();
+    const wipId = Date.now() + 1;
+    return {
+      good_receipt: { id: grId, receipt_no: payload.receipt_no, receipt_date: payload.receipt_date, item_id: payload.item_id, warehouse: payload.warehouse, qty: payload.qty, status: 'GOOD', createdAtMs: Date.now() },
+      wip: { id: wipId, receipt_no: payload.receipt_no, item_id: payload.item_id, qty: payload.qty, status: 'WIP', createdAtMs: Date.now() },
+    };
+  },
+
+  async updateMroQty({ gr_id, wip_id, qty }: { gr_id: number; wip_id: number; qty: number }): Promise<{ good_receipt: any; wip: any }> {
+    if (!USE_MOCK) {
+      if (typeof gr_id !== 'number' || typeof wip_id !== 'number' || typeof qty !== 'number' || qty <= 0) {
+        throw new Error('Invalid gr_id, wip_id, or qty: must be positive numbers');
+      }
+      const res = await postTx<{ data: { good_receipt: any; wip: any } }>(TX.MRO_UPDATE, { gr_id: Number(gr_id), wip_id: Number(wip_id), qty: Number(qty) });
+      return res.data || { good_receipt: {}, wip: {} };
+    }
+    // Mock
+    return {
+      good_receipt: { id: gr_id, qty: qty, status: 'UPDATED', updatedAtMs: Date.now() },
+      wip: { id: wip_id, qty: qty, status: 'UPDATED', updatedAtMs: Date.now() },
+    };
+  },
+
+  async deleteMroData({ gr_id, wip_id }: { gr_id: number; wip_id: number }): Promise<{ deleted_good_receipt: any; deleted_wip: any }> {
+    if (!USE_MOCK) {
+      if (typeof gr_id !== 'number' || typeof wip_id !== 'number') {
+        throw new Error('Invalid gr_id or wip_id: must be numbers');
+      }
+      const res = await postTx<{ data: { deleted_good_receipt: any; deleted_wip: any } }>(TX.MRO_DELETE, { gr_id: Number(gr_id), wip_id: Number(wip_id) });
+      return res.data || { deleted_good_receipt: {}, deleted_wip: {} };
+    }
+    // Mock
+    return {
+      deleted_good_receipt: { id: gr_id, receipt_no: `RCPT-${gr_id}`, status: 'DELETED', deletedAtMs: Date.now() },
+      deleted_wip: { id: wip_id, receipt_no: `RCPT-${wip_id}`, status: 'DELETED', deletedAtMs: Date.now() },
+    };
+  },
+
   async searchPublicCatalog(keyword: string, signal?: AbortSignal): Promise<any[]> {
     if (!USE_MOCK) {
       try {
@@ -614,7 +734,7 @@ export const mroApi = {
             nameEN: raw.item_desc || raw.nameEN || raw.descriptionEN || '',
             nameCN: raw.item_desc_src || raw.nameCN || raw.descriptionCN || '',
             nameID: raw.item_desc || raw.nameID || raw.descriptionID || '',
-            uom: raw.base_unit || raw.base_unit_src || raw.uom || 'PCS',
+            uom: raw.base_unit || raw.q || raw.base_unit_src || raw.uom || 'PCS',
             cn_uom: raw.base_unit_src || raw.cn_uom,
             en_uom: raw.base_unit || raw.en_uom,
             lotControlled: raw.lot_control === 1 || raw.lot_control === true || raw.lot_controlled === true,
