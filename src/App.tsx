@@ -571,7 +571,11 @@ export default function App() {
   const [editStatus, setEditStatus] = useState<ScrapStatus>('In use');
   const [editApplicant, setEditApplicant] = useState('');
   const [itemQuery, setItemQuery] = useState('');
-  const [selectedItem, setSelectedItem] = useState<string | null>("MXA05809");
+  const [selectedItem, setSelectedItem] = useState<string | null>(null);
+  const [selectedItemObj, setSelectedItemObj] = useState<any>(null);
+  const [searchResults, setSearchResults] = useState<{ code: string; item: any }[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const itemSearchDebounceRef = useRef<number | null>(null);
   const [showItemList, setShowItemList] = useState(false);
   const itemSearchRef = useRef<HTMLDivElement>(null);
   const [issuedRows, setIssuedRows] = useState([{
@@ -736,23 +740,83 @@ export default function App() {
   // MRO Data Add/Edit: item picker MUST show only complete & active items for ALL departments.
   const allowedMaster = useMemo(() => onlyCompleteActive(masterItems), [masterItems]);
 
-  // Jika item yang dipilih tidak lagi valid (mis. jadi tidak lengkap setelah PMC save), reset pilihan.
+  // If selected item is no longer valid (e.g. became incomplete after PMC save) — mock only;
+  // in API mode allowedMaster is seeded from old dummy data, don't clear a tx_code 40 selection.
   useEffect(() => {
-    if (selectedItem && !allowedMaster[selectedItem]) {
+    if (USE_MOCK && selectedItem && !allowedMaster[selectedItem]) {
       setSelectedItem(null);
+      setSelectedItemObj(null);
       setItemQuery('');
     }
   }, [allowedMaster, selectedItem]);
 
+  // Item search for Add MRO modal (ITEM NO. dropdown):
+  //  - API mode: fetch tx_code 40 (searchMroItems) — initial list on modal open, debounced ~300ms on typing.
+  //  - Mock mode: local filtering only (searchResults stays empty, filteredItems uses masterItems).
+  useEffect(() => {
+    if (USE_MOCK || !isAddModalOpen) return;
+    if (itemSearchDebounceRef.current) window.clearTimeout(itemSearchDebounceRef.current);
+    itemSearchDebounceRef.current = window.setTimeout(() => {
+      (async () => {
+        setSearchLoading(true);
+        try {
+          const q = itemQuery.trim();
+          const { items } = await mroApi.searchMroItems(q, 50);
+          const mapped = (items || []).map((it: any) => {
+            // searchMroItems already maps via mapTxItemToMasterItem (keeps item_id, qty_akhir, item_no_src,
+            // item_desc/item_desc_src, base_unit/q/base_unit_src). Normalise here for the dropdown.
+            const code = it.item_no_src || it.itemNo || it.code || it.item_code || '';
+            return {
+              code: String(code),
+              item: {
+                ...it,
+                item_id: Number(it.item_id),
+                item_no_src: code,
+                item_desc: it.item_desc ?? it.nameEN ?? '',
+                item_desc_src: it.item_desc_src ?? it.nameCN ?? '',
+                qty_akhir: it.qty_akhir != null && it.qty_akhir !== '' ? Number(it.qty_akhir) : (it.initialStock ?? it.availQty ?? it.availableQty ?? 0),
+                en_uom: it.en_uom || it.base_unit || it.q || '',
+                cn_uom: it.cn_uom || it.base_unit_src || '',
+              },
+            };
+          }).filter((r: any) => r.code);
+          setSearchResults(mapped);
+          // If an item code is still selected but its object came from stale master data, prefer API object.
+          if (selectedItem) {
+            const found = mapped.find((r: any) => r.code === selectedItem);
+            setSelectedItemObj(found ? found.item : null);
+          }
+        } catch (err) {
+          console.error('searchMroItems (tx_code 40) failed:', err);
+          setSearchResults([]);
+          showToast(
+            lang === 'ID'
+              ? 'Pencarian item gagal: ' + ((err as any)?.message || 'Kesalahan jaringan')
+              : lang === 'CN'
+              ? '物料搜索失败: ' + ((err as any)?.message || '网络错误')
+              : 'Item search failed: ' + ((err as any)?.message || 'Network error')
+          );
+        } finally {
+          setSearchLoading(false);
+        }
+      })();
+    }, 300);
+    return () => {
+      if (itemSearchDebounceRef.current) window.clearTimeout(itemSearchDebounceRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemQuery, isAddModalOpen, USE_MOCK]);
+
   const filteredItems = useMemo(() => {
+    if (!USE_MOCK) return searchResults.map(r => [r.code, r.item] as [string, any]);
     const q = itemQuery.trim().toLowerCase();
     return Object.entries(allowedMaster).filter(([code, item]: [string, any]) => {
-      return code.toLowerCase().includes(q) || 
-             (item.nameEN?.toLowerCase().includes(q)) || 
-             (item.nameID?.toLowerCase().includes(q)) || 
+      return code.toLowerCase().includes(q) ||
+             (item.nameEN?.toLowerCase().includes(q)) ||
+             (item.nameID?.toLowerCase().includes(q)) ||
              (item.nameCN?.toLowerCase().includes(q));
     }).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [itemQuery, allowedMaster]);
+  }, [itemQuery, allowedMaster, searchResults]);
 
   const currentMasterItem = selectedItem ? masterItems[selectedItem] : null;
 
@@ -846,7 +910,14 @@ export default function App() {
 
   // Real-time stock state for the Add New modal (recomputed on every render from
   // `mroRecords`, so available qty drops the moment a record is saved/edited/deleted).
-  const addAvailableQty = selectedItem ? getAvailableQty(selectedItem, mroRecords, masterItems) : 0;
+  // API mode: available qty comes from tx_code 40 `qty_akhir` of the selected item;
+  // mock mode keeps the legacy local-stock computation.
+  const selectedApiQty = selectedItemObj && selectedItemObj.qty_akhir != null
+    ? Number(selectedItemObj.qty_akhir)
+    : null;
+  const addAvailableQty = !USE_MOCK && selectedItem && selectedApiQty != null && Number.isFinite(selectedApiQty)
+    ? Math.max(0, selectedApiQty)
+    : (selectedItem ? getAvailableQty(selectedItem, mroRecords, masterItems) : 0);
   const addRequestedQty = issuedRows.reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
   const addStockExhausted = !!selectedItem && addAvailableQty === 0;
   const addQtyExceeds = !!selectedItem && addRequestedQty > addAvailableQty;
@@ -895,7 +966,9 @@ export default function App() {
 
     // Dynamic available qty calculation
     const totalIssued = issuedRows.reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
-    const available = getAvailableQty(selectedItem, mroRecords, masterItems);
+    const available = (!USE_MOCK && selectedApiQty != null && Number.isFinite(selectedApiQty))
+      ? Math.max(0, selectedApiQty)
+      : getAvailableQty(selectedItem, mroRecords, masterItems);
     if (totalIssued <= 0) {
       showToast(t.qtyZeroMsg);
       return;
@@ -910,13 +983,13 @@ export default function App() {
       // Call insertMroData (tx_code: 42) for each row
       try {
         for (const row of issuedRows) {
-          const item = masterItems[selectedItem!];
+          const item = selectedItemObj || masterItems[selectedItem!];
           const payload = {
             receipt_no: row.issuedNo,
             receipt_date: row.issuedDate,
             qty: Number(row.qty),
             warehouse: row.storeLoc || 'TMAI-001',
-            item_id: Number(item?.id || item?.item_id || 0),
+            item_id: Number(item?.item_id ?? item?.id ?? 0),
           };
           await mroApi.insertMroData(payload);
         }
@@ -936,11 +1009,12 @@ export default function App() {
         storeLoc: 'TMAI-001' 
       }]);
       setSelectedItem(null);
+      setSelectedItemObj(null);
       setItemQuery('');
       showToast(t.saveSuccess);
       setIsSubmitting(false);
-    }, 450);
-  };
+      }, 450);
+      };
 
   const handleUpdateMro = () => {
     if (!selectedId) return;
@@ -1712,7 +1786,7 @@ export default function App() {
                   style={{ borderColor: 'var(--color-primary)', color: 'var(--color-text-primary)' }}
                 />
                 {selectedItem && (
-                  <button type="button" onClick={() => { setSelectedItem(null); setItemQuery(''); }}
+                  <button type="button" onClick={() => { setSelectedItem(null); setSelectedItemObj(null); setItemQuery(''); }}
                           className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 hover:bg-black/10"
                           style={{ color: 'var(--color-text-secondary)' }} title={t.clearItem}>
                     <X size={13} />
@@ -1723,24 +1797,30 @@ export default function App() {
               {showItemList && (
                 <div className="absolute top-full left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-lg z-[60] bg-white/95 border border-slate-200/90 shadow-2xl shadow-slate-900/15 backdrop-blur-xl dark:bg-[#111e35]/95 dark:border-sky-400/25 dark:shadow-2xl dark:shadow-black/60"
                      role="listbox">
-                  {filteredItems.length === 0 && (
+                  {searchLoading && (
+                    <div className="px-3 py-3 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-300">
+                      <span className="animate-spin rounded-full h-3 w-3 border-2 border-current border-sky-500"></span>
+                      {lang === 'ID' ? 'Mencari item...' : lang === 'CN' ? '正在搜索物料...' : 'Searching items...'}
+                    </div>
+                  )}
+                  {!searchLoading && filteredItems.length === 0 && (
                     <div className="px-3 py-2 text-[11px] text-slate-500 dark:text-slate-300">{t.noItemFound}</div>
                   )}
-                  {filteredItems.map(([code, item]) => (
+                  {!searchLoading && filteredItems.map(([code, item]) => (
                     <button key={code} type="button"
-                            onClick={() => { setSelectedItem(code); setItemQuery(code); setShowItemList(false); }}
+                            onClick={() => { setSelectedItem(code); setSelectedItemObj(item); setItemQuery(code); setShowItemList(false); }}
                             className="w-full text-left px-3 py-2 border-b last:border-b-0 border-slate-200/70 dark:border-white/10 transition-colors text-slate-800 dark:text-slate-100 hover:bg-sky-500/10 dark:hover:bg-white/10">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-[11px] font-bold" style={{ color: 'var(--color-text-link)' }}>{code}</span>
                         <span className="text-[10px] font-bold whitespace-nowrap text-emerald-700 dark:text-emerald-400">
-                          {t.availableQty}: {getAvailableQty(code, mroRecords, masterItems)} {(() => { const cn = item?.cn_uom || ''; const en = item?.en_uom || item?.uom || ''; return (cn && en) ? `${cn} / ${en}` : (cn || en || ''); })()}
+                          {t.availableQty}: {getAvailableQty(code, mroRecords, masterItems)} {(() => { const cn = item.cn_uom || item.cn_uom_src || ''; const en = item.en_uom || item.base_unit || item.q || item.en_uom_src || ''; return (cn && en) ? `${cn} / ${en}` : (cn || en || ''); })()}
                         </span>
                       </div>
                       <div className="text-[10px] leading-snug mt-0.5 text-slate-800 dark:text-slate-100">
-                        [EN] {item?.nameEN || item?.nameID || code}
+                        [EN] {item.item_desc || item.item_desc_src || item.nameEN || item.nameID || code}
                       </div>
                       <div className="text-[9px] leading-snug text-slate-500 dark:text-slate-300">
-                        [CN] {item?.nameCN || (lang === 'CN' ? '— [CN] 未填写 —' : lang === 'EN' ? '— [CN] not filled —' : '— [CN] belum diisi —')}
+                        [CN] {item.item_desc_src || item.nameCN || (lang === 'CN' ? '— [CN] 未填写 —' : lang === 'EN' ? '— [CN] not filled —' : '— [CN] belum diisi —')}
                       </div>
                     </button>
                   ))}
