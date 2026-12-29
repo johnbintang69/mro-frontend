@@ -712,20 +712,67 @@ export const mroApi = {
     return { items: mock, total: mock.length };
   },
 
-  async insertMroData(payload: { receipt_no: string; receipt_date: string; qty: number; warehouse: string; item_id: number }): Promise<{ good_receipt: any; wip: any }> {
+  async insertMroData(payload: { receipt_no: string; receipt_date: string; warehouse: string; items: { item_id: number; qty: number }[] }): Promise<{ receipt_no: string; batch_session_id: string; total_items: number; total_qty: number; items: { good_receipt: any; wip: any }[] }> {
+    if (!payload.receipt_no || payload.receipt_no.trim() === '') {
+      throw new Error('Receipt number is required');
+    }
+    if (!payload.receipt_date || !/^\d{4}-\d{2}-\d{2}$/.test(payload.receipt_date)) {
+      throw new Error('Receipt date must be in YYYY-MM-DD format');
+    }
+    if (!payload.warehouse || payload.warehouse.trim() === '') {
+      throw new Error('Warehouse is required');
+    }
+    if (!payload.items || payload.items.length === 0) {
+      throw new Error('At least one item is required');
+    }
+    for (const item of payload.items) {
+      if (item.item_id <= 0 || item.qty <= 0) {
+        throw new Error('Each item must have item_id > 0 and qty > 0');
+      }
+    }
+
     if (!USE_MOCK) {
       const res = await postTx<any>(TX.MRO_INSERT, payload);
       if (res && res.status && res.status !== 'OK') {
         throw new Error(res.message || res.error || `Insert failed: ${res.status}`);
       }
-      return res?.data || { good_receipt: {}, wip: {} };
+      return res?.data || { receipt_no: payload.receipt_no, batch_session_id: '', total_items: 0, total_qty: 0, items: [] };
     }
-    // Mock
-    const grId = Date.now();
-    const wipId = Date.now() + 1;
+
+    // Mock implementation
+    const batch_session_id = Date.now().toString();
+    const total_items = payload.items.length;
+    const total_qty = payload.items.reduce((sum, item) => sum + item.qty, 0);
+
+    const itemsResponse = payload.items.map(item => ({
+      good_receipt: {
+        id: String(Date.now() + Math.floor(Math.random() * 10000)),
+        session_id: batch_session_id,
+        receipt_no: payload.receipt_no,
+        receipt_date: payload.receipt_date + 'T00:00:00.000Z',
+        total_pro: String(item.qty),
+        warehouse: payload.warehouse,
+        department_id: '18',
+        item_id: String(item.item_id),
+        waste_scrap: 'inuse'
+      },
+      wip: {
+        id: String(Date.now() + 1000),
+        ref_no: payload.receipt_no,
+        ref_date: payload.receipt_date + 'T00:00:00.000Z',
+        item_id: String(item.item_id),
+        item_qty: String(item.qty),
+        session_id: batch_session_id,
+        trans_type: 'WIP 发放Issue'
+      }
+    }));
+
     return {
-      good_receipt: { id: grId, receipt_no: payload.receipt_no, receipt_date: payload.receipt_date, item_id: payload.item_id, warehouse: payload.warehouse, qty: payload.qty, status: 'GOOD', createdAtMs: Date.now() },
-      wip: { id: wipId, receipt_no: payload.receipt_no, item_id: payload.item_id, qty: payload.qty, status: 'WIP', createdAtMs: Date.now() },
+      receipt_no: payload.receipt_no,
+      batch_session_id: batch_session_id,
+      total_items: total_items,
+      total_qty: total_qty,
+      items: itemsResponse
     };
   },
 
