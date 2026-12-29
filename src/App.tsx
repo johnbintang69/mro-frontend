@@ -697,17 +697,30 @@ export default function App() {
     return `${age.totalHours} ${t.hourAgo}`;
   };
 
+  const getDeptName = (rec: MroRecord) => {
+    // API mode: department is department_id (number) — show dept_name if available, else department_id
+    if (!USE_MOCK) {
+      return rec.dept_name || (rec.department_id != null ? String(rec.department_id) : '');
+    }
+    // Mock mode: rec.dept is department name string
+    return rec.dept || '';
+  };
   const filteredRecords = mroRecords.filter(rec => {
-    const isDeptMatch = activeDept === "ADMIN ONLY"
-      ? (appliedFilters.adminDept === "ALL" || rec.dept === appliedFilters.adminDept)
-      : rec.dept === activeDept;
+    // In API mode, tx_code 41 scopes by MY_DEPT already — no local dept filter (dept is department_id).
+    // Only filter in mock mode (dept is department name string) or ADMIN ONLY (filter by applied dept).
+    const isDeptMatch = USE_MOCK
+      ? (activeDept === "ADMIN ONLY" ? (appliedFilters.adminDept === "ALL" || rec.dept === appliedFilters.adminDept) : rec.dept === activeDept)
+      : (activeDept === "ADMIN ONLY" ? (appliedFilters.adminDept === "ALL" || getDeptName(rec) === appliedFilters.adminDept) : true);
 
     const isDateMatch = rec.date >= appliedFilters.from && rec.date <= appliedFilters.to;
     const isIssuedMatch = rec.issuedNo.toLowerCase().includes(appliedFilters.issuedNo.toLowerCase());
     const isItemMatch = rec.itemNo.toLowerCase().includes(appliedFilters.itemNo.toLowerCase());
     const isStatusMatch = appliedFilters.status === "ALL" || rec.status === appliedFilters.status;
 
-    // Filter by item category (join with MASTER_ITEMS)
+    // Filter by item category (join with MASTER_ITEMS) — API mode: masterItems is empty/stale, skip category filter.
+    if (!USE_MOCK) {
+      return isDeptMatch && isDateMatch && isIssuedMatch && isItemMatch && isStatusMatch;
+    }
     const item = masterItems[rec.itemNo];
     const isCategoryMatch = appliedFilters.category === "ALL" || (item && item.category === appliedFilters.category);
 
@@ -984,37 +997,59 @@ export default function App() {
       try {
         for (const row of issuedRows) {
           const item = selectedItemObj || masterItems[selectedItem!];
+          // Ensure receipt_date is YYYY-MM-DD (input[type=date] yields YYYY-MM-DD, but guard against DD/MM/YYYY).
+          const rawDate = String(row.issuedDate || '').trim();
+          let dateStr = rawDate;
+          const mmddMatch = rawDate.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+          if (mmddMatch) {
+            dateStr = `${mmddMatch[3]}-${mmddMatch[2]}-${mmddMatch[1]}`;
+          }
+          const isoMatch = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
+          if (isoMatch) {
+            dateStr = `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+          }
           const payload = {
             receipt_no: row.issuedNo,
-            receipt_date: row.issuedDate,
+            receipt_date: dateStr,
             qty: Number(row.qty),
             warehouse: row.storeLoc || 'TMAI-001',
             item_id: Number(item?.item_id ?? item?.id ?? 0),
           };
-          await mroApi.insertMroData(payload);
+          const res = await mroApi.insertMroData(payload);
+          if (res && res.good_receipt && res.good_receipt.id) {
+             // Successfully created
+          } else {
+             throw new Error(lang === 'ID' ? 'Gagal menyimpan: Respons tidak valid' : 'Save failed: Invalid response');
+          }
         }
         await refreshMroTable();
+        setIsAddModalOpen(false);
+        setIssuedRows([{ 
+          id: 1, 
+          applicant: getApplicants(activeDept)[0] ?? '', 
+          issuedNo: 'ISS-2026-001', 
+          issuedDate: new Date().toISOString().split('T')[0], 
+          qty: 1, 
+          storeLoc: 'TMAI-001' 
+        }]);
+        setSelectedItem(null);
+        setSelectedItemObj(null);
+        setItemQuery('');
+        showToast(t.saveSuccess);
+        setIsSubmitting(false);
       } catch (err) {
         console.error('Failed to insert MRO data:', err);
-        showToast(lang === 'ID' ? 'Gagal menyimpan data MRO.' : lang === 'EN' ? 'Failed to save MRO data.' : '保存 MRO 数据失败。');
+        showToast(
+          lang === 'ID'
+            ? 'Gagal menyimpan data MRO. ' + ((err as any)?.message || '')
+            : lang === 'CN'
+            ? '保存 MRO 数据失败。 ' + ((err as any)?.message || '')
+            : 'Failed to save MRO data. ' + ((err as any)?.message || '')
+        );
+        setIsSubmitting(false);
       }
-      
-      setIsAddModalOpen(false);
-      setIssuedRows([{ 
-        id: 1, 
-        applicant: getApplicants(activeDept)[0] ?? '', 
-        issuedNo: 'ISS-2026-001', 
-        issuedDate: new Date().toISOString().split('T')[0], 
-        qty: 1, 
-        storeLoc: 'TMAI-001' 
-      }]);
-      setSelectedItem(null);
-      setSelectedItemObj(null);
-      setItemQuery('');
-      showToast(t.saveSuccess);
-      setIsSubmitting(false);
-      }, 450);
-      };
+    }, 450);
+  };
 
   const handleUpdateMro = () => {
     if (!selectedId) return;
@@ -1600,7 +1635,7 @@ export default function App() {
             currentPage={currentPage}
             totalPages={totalPages}
             pageSize={pageSize}
-            pageSizeOptions={[25, 50, 100, 500]}
+            pageSizeOptions={[10, 25, 50, 100, 500]}
             onPageSizeChange={(size) => { setPageSize(size as 25|50|100|500); setCurrentPage(1); }}
             onPrev={() => setCurrentPage(Math.max(1, currentPage - 1))}
             onNext={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
@@ -1655,7 +1690,7 @@ export default function App() {
                           theme === 'light'
                             ? 'bg-slate-100 text-slate-900 border border-slate-200'
                             : 'dark:bg-white/[0.10] dark:text-slate-200 border border-slate-500/25'
-                        }`}>{rec.dept}</span>
+                        }`}>{getDeptName(rec)}</span>
                       </td>
                       <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono font-bold">{rec.issuedNo}</td>
                       <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono" style={{ color: 'var(--color-text-secondary)' }}>{rec.date}</td>

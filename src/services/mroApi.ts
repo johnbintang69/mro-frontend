@@ -153,6 +153,8 @@ function mapDashboardRowToRecord(r: any): MroRecord {
     gr_id: grId,
     wip_id: wipId,
     dept: r.department_id || '',
+    dept_name: r.department_name || '',
+    department_id: r.department_id || 0,
     issuedNo: r.receipt_no || '',
     date: dateStr,
     itemNo: r.item_no_src || '',
@@ -162,7 +164,7 @@ function mapDashboardRowToRecord(r: any): MroRecord {
     location: r.warehouse || '',
     status,
     createdAtMs: validDate ? validDate.getTime() : Date.now(),
-  };
+  } as MroRecord;
 }
 
 function mapTxItemToMasterItem(raw: any): MasterItem {
