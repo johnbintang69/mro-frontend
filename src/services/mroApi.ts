@@ -497,6 +497,71 @@ function ensureStorage() {
 
 try { ensureStorage(); } catch { /* ignore in non-browser contexts */ }
 
+// Mock state: dashboard rows inserted at runtime (tx_code 42) + searchable stock (tx_code 40)
+let mockSearchStock: any[] = [
+  {
+    item_id: '1903',
+    item_no_src: 'MDD00541',
+    item_desc_src: 'KABEL POWER 5M',
+    item_desc: 'POWER CABLE 5M',
+    qty_akhir: '6.00000',
+    base_unit_src: '包',
+    q: 'PCS',
+  },
+  {
+    item_id: '1873',
+    item_no_src: 'MLH00439',
+    item_desc_src: 'BOYONG KUNING',
+    item_desc: 'YELLOW TAPE',
+    qty_akhir: '24.00000',
+    base_unit_src: 'PC',
+    q: 'PCS',
+  },
+];
+let mockDashboardRows: any[] = [];
+// Current mock session (set by login()) — used so inserted rows carry the right dept/logged.
+let mockLoggedEmail = 'pmc1@tmai.co.id';
+let mockDeptId = '18';
+
+const MOCK_DASHBOARD_SEED: any[] = [
+  {
+    gr_id: 101,
+    wip_id: 201,
+    session_id: 'sess_001',
+    receipt_date: '2026-12-28T16:00:00.000Z',
+    receipt_no: 'GR-2026-001',
+    item_id: '1903',
+    item_no_src: 'MDD00541',
+    item_desc_src: 'KABEL POWER 5M',
+    item_desc: 'POWER CABLE 5M',
+    total_pro: '6.00000',
+    base_unit_src: '包',
+    base_unit: 'PCS',
+    warehouse: 'WH-01',
+    logged: 'pmc1@tmai.co.id',
+    waste_scrap: 'inuse',
+    department_id: '18',
+  },
+  {
+    gr_id: 102,
+    wip_id: 202,
+    session_id: 'sess_002',
+    receipt_date: '2026-12-28T16:00:00.000Z',
+    receipt_no: 'GR-2026-002',
+    item_id: '1873',
+    item_no_src: 'MLH00439',
+    item_desc_src: 'BOYONG KUNING',
+    item_desc: 'YELLOW TAPE',
+    total_pro: '24.00000',
+    base_unit_src: 'PC',
+    base_unit: 'PCS',
+    warehouse: 'WH-02',
+    logged: 'it1@tmai.co.id',
+    waste_scrap: 'inuse',
+    department_id: '18',
+  },
+];
+
 export const mroApi = {
   getMasterItems(): Record<string, MasterItem> {
     try {
@@ -609,14 +674,19 @@ export const mroApi = {
       console.debug('[Auth] tx_code 20 user:', JSON.stringify(user));
       return { token: res.token, serverTime: res.server_time, user };
     }
-    // Mock logic
+    // Mock logic — give distinct department_id per user so MY_DEPT filtering / RBAC can be tested.
+    const isItUser = email.toLowerCase().startsWith('it');
+    const mockDeptName = isItUser ? 'IT' : 'PMC';
+    const mockDeptIdNum = isItUser ? '22' : '18';
     const mockUser: AuthUser = {
       email,
-      name: 'Mock User',
-      department_id: 'PMC',
-      dept_name: 'PMC',
-      rbac_role: 'PMC_ADMIN',
+      name: isItUser ? 'Mock IT User' : 'Mock PMC User',
+      department_id: mockDeptIdNum,
+      dept_name: mockDeptName,
+      rbac_role: isItUser ? 'NORMAL_USER' : 'PMC_ADMIN',
     };
+    mockLoggedEmail = email || 'pmc1@tmai.co.id';
+    mockDeptId = mockDeptIdNum;
     const mockRes: LoginResult = {
       token: 'mock-token',
       serverTime: new Date().toISOString(),
@@ -670,10 +740,18 @@ export const mroApi = {
         throw new Error(res.message || res.error || `Search failed: ${res.status}`);
       }
       const rawList = res?.data || [];
-      return { items: rawList.map(mapTxItemToMasterItem), total: res.total ?? rawList.length };
+      return { items: rawList, total: res.total ?? rawList.length };
     }
-    // Mock mode: return dummy MRO data rows
-    const mockItems = Object.values(MASTER_ITEMS).slice(0, limit);
+    // Mock mode: match backend fields exactly (tx_code 40)
+    // qty_akhir is decremented by tx_code 42 (insert batch) so stock validation can be tested locally.
+    const needle = (q || '').trim().toLowerCase();
+    const mockItems = mockSearchStock.filter(m =>
+      !needle ||
+      String(m.item_no_src).toLowerCase().includes(needle) ||
+      String(m.item_desc).toLowerCase().includes(needle) ||
+      String(m.item_desc_src).toLowerCase().includes(needle) ||
+      String(m.item_id).toLowerCase().includes(needle)
+    ).map(m => ({ ...m }));
     return { items: mockItems, total: mockItems.length };
   },
 
@@ -687,29 +765,13 @@ export const mroApi = {
       const parsed = rawList.map(mapDashboardRowToRecord);
       return { items: parsed, total: res.total ?? rawList.length };
     }
-    // Mock: return dummy rows with gr_id/wip_id as numbers
-    const mock = [];
-    for (let i = 0; i < (q ? 5 : 3); i++) {
-      mock.push({
-        gr_id: i + 1,
-        wip_id: i + 1,
-        session_id: `SES-${i}`,
-        receipt_date: new Date(Date.now() - i * 86400000).toISOString(),
-        receipt_no: `RCPT-${i}`,
-        item_id: i + 1,
-        item_no_src: `ITEM${i + 1}`,
-        item_desc_src: `Item ${i + 1}`,
-        item_desc: `Item Deskripsi ${i + 1}`,
-        total_pro: 10 * (i + 1),
-        base_unit_src: 'PCS',
-        base_unit: 'PCS',
-        warehouse: 'WH-' + String.fromCharCode(65 + i),
-        logged: 'John Doe',
-        waste_scrap: false,
-        department_id: 'PMC',
-      });
-    }
-    return { items: mock, total: mock.length };
+    // Mock: return rows in the exact backend shape (tx_code 41)
+    // Fields: gr_id, wip_id, session_id, receipt_date (ISO UTC), receipt_no, item_id, item_no_src,
+    // item_desc_src, item_desc, total_pro, base_unit_src, base_unit, warehouse, logged, waste_scrap, department_id
+    const allMock = [...MOCK_DASHBOARD_SEED, ...mockDashboardRows];
+    const scopeDept = String(scope).replace(/^MY_/, '');
+    const filtered = allMock.filter(i => scopeDept === 'ANY' || i.department_id === scopeDept);
+    return { items: filtered, total: filtered.length };
   },
 
   async insertMroData(payload: { receipt_no: string; receipt_date: string; warehouse: string; items: { item_id: number; qty: number }[] }): Promise<{ receipt_no: string; batch_session_id: string; total_items: number; total_qty: number; items: { good_receipt: any; wip: any }[] }> {
@@ -739,33 +801,70 @@ export const mroApi = {
       return res?.data || { receipt_no: payload.receipt_no, batch_session_id: '', total_items: 0, total_qty: 0, items: [] };
     }
 
-    // Mock implementation
+    // Mock implementation — store every items[] row into mockDashboardRows (tx_code 41)
+    // and decrement qty_akhir in mockSearchStock (tx_code 40) so stock validation can be tested.
     const batch_session_id = Date.now().toString();
     const total_items = payload.items.length;
     const total_qty = payload.items.reduce((sum, item) => sum + item.qty, 0);
+    // Backend stores receipt_date as ISO UTC of the previous day 16:00Z (i.e. 00:00 WIB of that date).
+    const isoDate = (() => {
+      const d = new Date(payload.receipt_date + 'T00:00:00Z');
+      d.setUTCDate(d.getUTCDate() - 1);
+      return `${d.toISOString().slice(0, 10)}T16:00:00.000Z`;
+    })();
 
-    const itemsResponse = payload.items.map(item => ({
-      good_receipt: {
-        id: String(Date.now() + Math.floor(Math.random() * 10000)),
-        session_id: batch_session_id,
-        receipt_no: payload.receipt_no,
-        receipt_date: payload.receipt_date + 'T00:00:00.000Z',
-        total_pro: String(item.qty),
-        warehouse: payload.warehouse,
-        department_id: '18',
-        item_id: String(item.item_id),
-        waste_scrap: 'inuse'
-      },
-      wip: {
-        id: String(Date.now() + 1000),
-        ref_no: payload.receipt_no,
-        ref_date: payload.receipt_date + 'T00:00:00.000Z',
-        item_id: String(item.item_id),
-        item_qty: String(item.qty),
-        session_id: batch_session_id,
-        trans_type: 'WIP 发放Issue'
+    const itemsResponse = payload.items.map((item, idx) => {
+      const stockIdx = mockSearchStock.findIndex(s => String(s.item_id) === String(item.item_id));
+      const stock = stockIdx >= 0 ? mockSearchStock[stockIdx] : null;
+      // Decrement stock (qty_akhir) by submitted qty, formatted to 5 decimals.
+      if (stock) {
+        const prev = Number(stock.qty_akhir) || 0;
+        stock.qty_akhir = Math.max(0, prev - Number(item.qty)).toFixed(5);
       }
-    }));
+      const grId = 200 + mockDashboardRows.length + idx + 1;
+      const wipId = 300 + mockDashboardRows.length + idx + 1;
+      const row = {
+        gr_id: grId,
+        wip_id: wipId,
+        session_id: batch_session_id,
+        receipt_date: isoDate,
+        receipt_no: payload.receipt_no,
+        item_id: String(item.item_id),
+        item_no_src: stock?.item_no_src || '',
+        item_desc_src: stock?.item_desc_src || '',
+        item_desc: stock?.item_desc || '',
+        total_pro: Number(item.qty).toFixed(5),
+        base_unit_src: stock?.base_unit_src || '',
+        base_unit: stock?.q || 'PCS',
+        warehouse: payload.warehouse,
+        logged: mockLoggedEmail,
+        waste_scrap: 'inuse',
+        department_id: mockDeptId,
+      };
+      mockDashboardRows.push(row);
+      return {
+        good_receipt: {
+          gr_id: grId,
+          session_id: batch_session_id,
+          receipt_no: payload.receipt_no,
+          receipt_date: isoDate,
+          total_pro: Number(item.qty).toFixed(5),
+          warehouse: payload.warehouse,
+          department_id: mockDeptId,
+          item_id: String(item.item_id),
+          waste_scrap: 'inuse',
+        },
+        wip: {
+          wip_id: wipId,
+          ref_no: payload.receipt_no,
+          ref_date: isoDate,
+          item_id: String(item.item_id),
+          item_qty: Number(item.qty).toFixed(5),
+          session_id: batch_session_id,
+          trans_type: 'WIP 发放Issue',
+        },
+      };
+    });
 
     return {
       receipt_no: payload.receipt_no,

@@ -132,7 +132,6 @@ interface FilterState {
   issuedNo: string;
   itemNo: string;
   status: ScrapStatus | "ALL";
-  category: string | "ALL";
   adminDept: Department | "ALL";
 }
 
@@ -142,7 +141,6 @@ const EMPTY_FILTERS: FilterState = {
   issuedNo: "",
   itemNo: "",
   status: "ALL",
-  category: "ALL",
   adminDept: "ALL"
 };
 
@@ -153,7 +151,7 @@ const I18N = {
   ID: {
     // Sub-header
     backBtn: "Kembali ke KEK Reporting (iWeb)",
-    pageTitle: "Modul MRO Data",
+    pageTitle: "Consumable Data",
     pageSubtitle: "Mutasi Internal & Kontrol Pemakaian MRO • DJBC PER-24/BC/2023",
     loginDept: "Login Dept (RBAC):",
     deptReadOnly: "Departemen Aktif:",
@@ -169,8 +167,8 @@ const I18N = {
     toDate: "Sampai Tanggal",
     issuedNo: "No. Pengeluaran",
     issuedNoPlaceholder: "Cari No. ISS...",
-    itemNo: "Kode Barang",
-    itemNoPlaceholder: "Item No...",
+    itemNo: "Cari Barang",
+    itemNoPlaceholder: "Item No / Description",
     wasteScrap: "Status Waste/Scrap",
     category: "Kategori Barang",
     adminDept: "Filter Dept (Admin)",
@@ -209,7 +207,7 @@ const I18N = {
     locked: "Terkunci",
     hourAgo: "jam lalu",
     dayAgo: "hari",
-    tabMroData: "MRO Data",
+    tabMroData: "Consumable Data",
     tabWasteScrap: "Waste/Scrap Management",
     tabItemMaster: "Item Master Management",
     tabUserManagement: "User Management",
@@ -292,7 +290,7 @@ const I18N = {
   },
   EN: {
     backBtn: "Back to KEK Reporting (iWeb)",
-    pageTitle: "MRO Data Module",
+    pageTitle: "Consumable Data Module",
     pageSubtitle: "Internal Material Issue & MRO Lifecycle • Compliant with DJBC PER-24/BC/2023",
     loginDept: "Login Dept (RBAC):",
     deptReadOnly: "Active Department:",
@@ -306,8 +304,8 @@ const I18N = {
     toDate: "To Date",
     issuedNo: "Issued No.",
     issuedNoPlaceholder: "Search ISS No...",
-    itemNo: "Item Code",
-    itemNoPlaceholder: "Item No...",
+    itemNo: "Search Item",
+    itemNoPlaceholder: "Item No / Description",
     wasteScrap: "Waste/Scrap Status",
     category: "Item Category",
     adminDept: "Dept Filter (Admin)",
@@ -343,7 +341,7 @@ const I18N = {
     locked: "Locked",
     hourAgo: "hours ago",
     dayAgo: "day",
-    tabMroData: "MRO Data",
+    tabMroData: "Consumable Data",
     tabWasteScrap: "Waste/Scrap Management",
     tabItemMaster: "Item Master Management",
     tabUserManagement: "User Management",
@@ -422,7 +420,7 @@ const I18N = {
   },
   CN: {
     backBtn: "返回 KEK 报表 (iWeb)",
-    pageTitle: "MRO 备件模块",
+    pageTitle: "耗材数据模块",
     pageSubtitle: "内部领用与报废追踪 • 符合海关 PER-24/BC/2023 规范",
     loginDept: "登录部门 (RBAC):",
     deptReadOnly: "当前活动部门:",
@@ -436,8 +434,8 @@ const I18N = {
     toDate: "结束日期",
     issuedNo: "出库单号",
     issuedNoPlaceholder: "搜索出库单号...",
-    itemNo: "物料编码",
-    itemNoPlaceholder: "物料编号...",
+    itemNo: "搜索物料",
+    itemNoPlaceholder: "物料编号 / 描述",
     wasteScrap: "报废状态",
     category: "物料类别",
     adminDept: "部门筛选 (管理员)",
@@ -453,7 +451,7 @@ const I18N = {
     btnAdd: "新增",
     btnEdit: "编辑",
     btnDelete: "删除",
-    tabMroData: "MRO 数据",
+    tabMroData: "耗材数据",
     tabWasteScrap: "废料/报废管理",
     tabItemMaster: "物料主数据管理",
     tabUserManagement: "用户管理",
@@ -779,9 +777,10 @@ export default function App() {
   };
 
   const getDeptName = (rec: MroRecord) => {
-    // API mode: department is department_id (number) — show dept_name if available, else department_id
+    // API mode: department_id "18" -> "PMC"
     if (!USE_MOCK) {
-      return rec.dept_name || (rec.department_id != null ? String(rec.department_id) : '');
+      if (rec.dept_name) return rec.dept_name;
+      return rec.department_id === 18 || String(rec.department_id) === '18' ? 'PMC' : String(rec.department_id);
     }
     // Mock mode: rec.dept is department name string
     return rec.dept || '';
@@ -796,17 +795,15 @@ export default function App() {
     // Date filter: rows without a parseable date (empty string) must not be silently dropped.
     const isDateMatch = !rec.date || (rec.date >= appliedFilters.from && rec.date <= appliedFilters.to);
     const isIssuedMatch = rec.issuedNo.toLowerCase().includes(appliedFilters.issuedNo.toLowerCase());
-    const isItemMatch = rec.itemNo.toLowerCase().includes(appliedFilters.itemNo.toLowerCase());
+    const qItem = (draftFilters.itemNo || '').toLowerCase();
+    const isItemMatch = !qItem
+      || rec.itemNo.toLowerCase().includes(qItem)
+      || (rec.nameEN || '').toLowerCase().includes(qItem)
+      || (rec.nameCN || '').toLowerCase().includes(qItem)
+      || ((masterItems[rec.itemNo]?.nameCN || '') as string).toLowerCase().includes(qItem);
     const isStatusMatch = appliedFilters.status === "ALL" || rec.status === appliedFilters.status;
 
-    // Filter by item category (join with MASTER_ITEMS) — API mode: masterItems is empty/stale, skip category filter.
-    if (!USE_MOCK) {
-      return isDeptMatch && isDateMatch && isIssuedMatch && isItemMatch && isStatusMatch;
-    }
-    const item = masterItems[rec.itemNo];
-    const isCategoryMatch = appliedFilters.category === "ALL" || (item && item.category === appliedFilters.category);
-
-    return isDeptMatch && isDateMatch && isIssuedMatch && isItemMatch && isStatusMatch && isCategoryMatch;
+    return isDeptMatch && isDateMatch && isIssuedMatch && isItemMatch && isStatusMatch;
   });
 
   // Auto-redirect: jika user pindah login dept ke yang tidak punya akses tab eksklusif,
@@ -1426,12 +1423,12 @@ export default function App() {
                                               className="!w-auto flex-1 min-w-0"
                                               triggerClassName="!bg-transparent !border-0 !px-0 !py-0 !text-xs font-bold font-mono !w-auto !min-w-0"
                                               triggerStyle={{ color: 'var(--color-primary)' }}
-                                            />
-                                            {isPmcAdminUser && (
-                                              <span className="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-400/40">
-                                                {roleLabel(authUser, lang)}
-                                              </span>
-                                            )}
+                                                                                          />
+                                                                                          {isPmcAdminUser && (
+                                                                                            <span className="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-400/40">
+                                                                                              {roleLabel(authUser, lang)}
+                                                                                            </span>
+                                                                                          )}
                     </div>
                   ) : (
                     <div className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs border glass-pill"
@@ -1443,11 +1440,11 @@ export default function App() {
                       <User size={14} style={{ color: 'var(--color-text-secondary)' }} />
                       <span className="font-medium" style={{ color: 'var(--color-text-secondary)' }}>{t.deptReadOnly}</span>
                       <span className="font-bold font-mono" style={{ color: 'var(--color-text-primary)' }}>{activeDept}</span>
-                      {authUser && (
-                        <span className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${isPmcAdminUser ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-400/40' : 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-400/40'}`}>
-                          {roleLabel(authUser, lang)}
-                        </span>
-                      )}
+                      {authUser && authUser.rbac_role !== 'NORMAL_USER' && (
+                                              <span className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${isPmcAdminUser ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-400/40' : 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-400/40'}`}>
+                                                {roleLabel(authUser, lang)}
+                                              </span>
+                                            )}
                     </div>
                   )}
                   <div className="lang-toggle h-9">
@@ -1664,28 +1661,6 @@ export default function App() {
             <input type="text" placeholder={t.itemNoPlaceholder} value={draftFilters.itemNo} onChange={e => setDraftFilters(p => ({ ...p, itemNo: e.target.value }))}
                    className="glass-input w-full rounded-lg px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500" />
           </div>
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>{t.wasteScrap}</label>
-            <CustomSelect
-              value={draftFilters.status}
-              onChange={(val) => setDraftFilters(p => ({ ...p, status: val as ScrapStatus | "ALL" }))}
-              options={[
-                { value: 'ALL', label: t.all },
-                ...SCRAP_CATEGORIES.map(s => ({ value: s, label: s === "In use" ? t.inUse : `${t.scrap}: ${s}` }))]}
-              placeholder={t.all}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>{t.category}</label>
-            <CustomSelect
-              value={draftFilters.category}
-              onChange={(val) => setDraftFilters(p => ({ ...p, category: val }))}
-              options={[
-                { value: 'ALL', label: t.all },
-                ...getCategoryOptions(masterItems).map(opt => ({ value: opt.value, label: opt.label }))]}
-              placeholder={t.all}
-            />
-          </div>
 
           {activeDept === "ADMIN ONLY" && (
             <div className="space-y-1.5">
@@ -1702,9 +1677,6 @@ export default function App() {
           )}
 
           <div className="flex items-end gap-2">
-            <button onClick={() => { handleApplyFilter(); triggerLoading(); }} className="flex-1 flex items-center justify-center gap-1.5 text-white font-bold text-xs h-9 rounded-lg transition-colors bg-emerald-500/90 border border-white/25 backdrop-blur-md shadow-sm hover:bg-emerald-600/90 dark:bg-emerald-500/60 dark:border-white/25 dark:hover:bg-emerald-500/75">
-              {t.btnFind}
-            </button>
             <button onClick={handleResetFilter}
                     className="glass-btn-secondary px-3 rounded-lg h-9 transition-colors border"
                     title={t.resetTitle}><History size={16} /></button>
@@ -1734,12 +1706,6 @@ export default function App() {
           </button>
         </div>
 
-        {/* Delete 3-day rule hint */}
-        <div className="rounded-lg px-3 py-2 text-[10px] flex items-start gap-2 border bg-amber-50/75 border-amber-300/80 text-amber-900 dark:bg-amber-500/15 dark:border-amber-400/35 dark:text-amber-200 backdrop-blur-sm">
-          <ClockIcon size={12} className="mt-0.5 shrink-0" />
-          <span>{t.deleteHint}</span>
-        </div>
-
         {/* Pagination Bar (Top) */}
         <div className="glass-surface rounded-2xl overflow-hidden mb-4 relative z-10">
           <PaginationToolbar
@@ -1767,15 +1733,12 @@ export default function App() {
                 <tr>
                   <th className="sticky top-0 left-0 z-30 px-4 py-3.5 w-12 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colSel}</th>
                   <th className="sticky top-0 z-20 px-4 py-3.5 w-12 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colNo}</th>
-                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colDept}</th>
                   <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colIssuedNo}</th>
                   <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colIssuedDate}</th>
-                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colAge}</th>
                   <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colItemNo}</th>
                   <th className="sticky top-0 z-20 px-4 py-3.5 text-left min-w-[260px] glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colItemName}</th>
-                  <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colCategory}</th>
-                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colUom}</th>
                   <th className="sticky top-0 z-20 px-4 py-3.5 text-right whitespace-nowrap tabular-nums glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colQty}</th>
+                  <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colUom}</th>
                   <th className="sticky top-0 z-20 px-4 py-3.5 text-left whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colApplicant}</th>
                   <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colStoreLoc}</th>
                   <th className="sticky top-0 z-20 px-4 py-3.5 text-center whitespace-nowrap glass-table-head border-b border-slate-300 dark:border-neutral-700">{t.colWaste}</th>
@@ -1783,19 +1746,10 @@ export default function App() {
               </thead>
               <tbody className="text-[11px] [&>tr>td]:border-b [&>tr>td]:border-slate-200 dark:[&>tr>td]:border-neutral-800">
                 {isLoading ? (
-                  <TableLoadingRow colSpan={14} label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
+                  <TableLoadingRow colSpan={10} label={lang === 'ID' ? 'Memuat data...' : lang === 'CN' ? '加载数据中...' : 'Loading data...'} />
                 ) : pagedRecords.length > 0 ? pagedRecords.map((rec, i) => {
-                  const age = getAgeStatus(rec.createdAtMs);
                   const isSelected = selectedId === rec.id;
                   const item = masterItems[rec.itemNo];
-                  // KATEGORI BARANG via Item Master lookup (tx_code: 30)
-                  // Backend tx_code: 41 sends item_id AND item_no_src; match both,
-                  // plus item_no / code fallback. Show '—' only if nothing found.
-                  const masterByItemId = masterItems[String(rec.item_id)] || {};
-                  const masterByNoSrc = masterItems[String(rec.item_no_src || rec.itemNo)] || {};
-                  const masterLookup = masterByItemId || masterByNoSrc || masterItems[rec.itemNo] || {};
-                  const masterType = masterLookup.item_type || masterLookup.item_category || masterLookup.category || '';
-                  const rowCategory = rec.item_type || rec.item_category || masterType || '—';
                   return (
                     <tr key={rec.id} onClick={() => setSelectedId(rec.id)}
                         className="cursor-pointer transition-colors"
@@ -1807,20 +1761,8 @@ export default function App() {
                         </div>
                       </td>
                       <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono" style={{ color: 'var(--color-text-secondary)' }}>{startRow + i}</td>
-                      <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle">
-                        <span className={`px-1.5 py-0.5 rounded font-mono font-bold text-[9px] ${
-                          theme === 'light'
-                            ? 'bg-slate-100 text-slate-900 border border-slate-200'
-                            : 'dark:bg-white/[0.10] dark:text-slate-200 border border-slate-500/25'
-                        }`}>{getDeptName(rec)}</span>
-                      </td>
                       <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono font-bold">{rec.issuedNo}</td>
                       <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono" style={{ color: 'var(--color-text-secondary)' }}>{rec.date}</td>
-                      <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle">
-                        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] font-bold whitespace-nowrap ${age.isExpired ? 'bg-rose-100 text-rose-700' : 'bg-green-100 text-green-700'}`}>
-                          <ClockIcon size={10} />{formatAge(age)}{age.isExpired && ` (${t.locked})`}
-                        </span>
-                      </td>
                       <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle font-mono font-bold">{rec.itemNo}</td>
                       <td className="px-4 py-3.5 min-w-[260px] align-middle">
                         <div className="flex flex-col gap-0.5 leading-snug">
@@ -1832,23 +1774,7 @@ export default function App() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-left align-middle">
-                        {(() => {
-                          if (!rowCategory || rowCategory === '—') {
-                            return <span style={{ color: 'var(--color-text-secondary)' }}>—</span>;
-                          }
-                          const cat = ITEM_CATEGORY_LABELS[rowCategory];
-                          if (cat) {
-                            return (
-                              <div className="flex flex-col leading-tight">
-                                <span className="font-medium" style={{ color: 'var(--color-text-primary)' }}>{cat.ref} - {cat.EN}</span>
-                                <span className="text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>{cat.CN}</span>
-                              </div>
-                            );
-                          }
-                          return <span style={{ color: 'var(--color-text-primary)' }}>{rowCategory}</span>;
-                        })()}
-                      </td>
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap tabular-nums align-middle font-mono font-bold">{rec.qty}</td>
                       <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
                         {(() => {
                           const cn = item?.cn_uom || '';
@@ -1857,7 +1783,6 @@ export default function App() {
                           return cn || en || '—';
                         })()}
                       </td>
-                      <td className="px-4 py-3.5 text-right whitespace-nowrap tabular-nums align-middle font-mono font-bold">{rec.qty}</td>
                       <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle">{rec.applicant}</td>
                       <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono" style={{ color: 'var(--color-text-secondary)' }}>{rec.location}</td>
                       <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle">
@@ -1871,7 +1796,7 @@ export default function App() {
                   );
                 }) : (
                   <tr>
-                    <td colSpan={15} className="py-12">
+                    <td colSpan={10} className="py-12">
                       <div className="flex flex-col items-center justify-center gap-2 text-center">
                         <div className="w-12 h-12 rounded-full bg-slate-100 glass-pill flex items-center justify-center text-slate-400 border border-slate-300/30 dark:border-white/10">
                           <SearchX size={22} />
@@ -1915,7 +1840,7 @@ export default function App() {
           <p className="text-[10px] mb-4" style={{ color: 'var(--color-text-secondary)' }}>{t.addDesc}</p>
 
           {/* Header */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
             <div>
               <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.receiptNo}</label>
               <input
@@ -1947,13 +1872,6 @@ export default function App() {
                 className="w-full rounded-lg px-3 py-2 border text-xs font-mono focus:outline-none focus:ring-2 focus:ring-sky-500/40 bg-white/95 dark:bg-[#111e35] border-slate-300/70 dark:border-white/15"
                 style={{ color: 'var(--color-text-primary)' }}
               />
-            </div>
-            <div>
-              <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.labelDept}</label>
-              <div className={`w-full rounded-lg px-3 py-2 border text-xs cursor-not-allowed flex items-center gap-2 ${isDarkMode ? 'dark:bg-white/[0.08] border-slate-500/35 text-slate-100' : 'bg-slate-100 border-slate-300 text-slate-700'}`}>
-                <Lock size={12} />
-                <span className="font-mono font-bold">{activeDept}</span>
-              </div>
             </div>
           </div>
 
@@ -2055,30 +1973,12 @@ export default function App() {
 
             {/* Master Item Info Box */}
             {currentMasterItem && (
-              <div className={`mt-4 rounded-lg p-3 grid grid-cols-1 md:grid-cols-4 gap-4 text-[10px] border ${isDarkMode ? 'bg-white/[0.04] border-white/10' : 'bg-white border-slate-200'}`}>
-                <div className="md:col-span-2">
+              <div className={`mt-4 rounded-lg p-3 grid grid-cols-1 md:grid-cols-2 gap-4 text-[10px] border ${isDarkMode ? 'bg-white/[0.04] border-white/10' : 'bg-white border-slate-200'}`}>
+                <div>
                   <div className="font-bold uppercase text-[9px] text-slate-600 dark:text-slate-300 mb-1">Item</div>
-                  <div className="font-mono text-xs font-bold" style={{ color: 'var(--color-text-link)' }}>{selectedItem}</div>
+                  <div className="font-mono text-xs font-bold" style={{ color: 'var(--color-text-link)' }}>{currentMasterItem.item_no_src || selectedItem}</div>
                   <div className="text-[10px] mt-0.5 text-slate-700 dark:text-slate-200">[EN] {currentMasterItem.item_desc || currentMasterItem.nameEN || currentMasterItem.nameID || '-'}</div>
                   <div className="text-[9px] text-slate-500 dark:text-slate-300">[CN] {currentMasterItem.item_desc_src || currentMasterItem.nameCN || '-'}</div>
-                </div>
-                <div>
-                  <div className="font-bold uppercase text-[9px] text-slate-600 dark:text-slate-300">{t.itemCategory}</div>
-                  <div className="flex flex-col leading-tight mt-0.5">
-                    {(() => {
-                      const code = currentMasterItem.item_category || (typeof currentMasterItem.category === 'string' && currentMasterItem.category.startsWith('IC') ? currentMasterItem.category : '');
-                      const cat = code ? ITEM_CATEGORY_LABELS[code] : null;
-                      if (cat) {
-                        return (
-                          <>
-                            <span className="font-mono text-sm font-medium text-emerald-700 dark:text-emerald-400">{cat.ref} - {cat.EN}</span>
-                            <span className="text-[10px] text-slate-600 dark:text-slate-300">{cat.CN}</span>
-                          </>
-                        );
-                      }
-                      return <span className="font-mono text-sm text-emerald-700 dark:text-emerald-400">{currentMasterItem.category || '-'}</span>;
-                    })()}
-                  </div>
                 </div>
                 <div>
                   <div className="font-bold uppercase text-[9px] text-slate-600 dark:text-slate-300">{t.uom}</div>
@@ -2344,7 +2244,7 @@ export default function App() {
                color: theme === 'light' ? 'var(--color-text-secondary)' : 'var(--color-text-primary)',
                border: `1px solid var(--color-border)`
              }}>
-          {t.wmDept}: <span className="font-bold">{activeDept}</span> • {formatJSTime(jumpserverTime)} (Jumpserver)
+          {formatJSTime(jumpserverTime)} (Servertime)
         </div>
       </div>
       {isSubmitting && (
@@ -2362,3 +2262,4 @@ export default function App() {
     </div>
   );
 }
+
