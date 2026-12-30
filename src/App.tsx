@@ -1390,7 +1390,9 @@ export default function App() {
                        }} t={authT} theme={theme} />
           {authTransition && (
             <div className="fixed inset-0 z-[80] flex items-center justify-center glass-modal-backdrop">
-              <SquareLoader label={authTransition === 'login' ? t.authLoadingLogin : t.authLoadingLogout} />
+              <div className={`px-8 py-6 rounded-2xl border shadow-xl ${isDarkMode ? 'bg-[#0b1526] border-white/15 text-neutral-100' : 'bg-white border-slate-200 text-slate-900'}`}>
+                <SquareLoader label={authTransition === 'login' ? t.authLoadingLogin : t.authLoadingLogout} />
+              </div>
             </div>
           )}
         </div>
@@ -2300,8 +2302,10 @@ export default function App() {
         </div>
       )}
       {authTransition && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center glass-modal-backdrop">
-          <SquareLoader label={authTransition === 'login' ? t.authLoadingLogin : t.authLoadingLogout} />
+        <div className="fixed inset-0 z-[80] flex items-center justify-center glass-modal-backdrop">
+          <div className={`px-8 py-6 rounded-2xl border shadow-xl ${isDarkMode ? 'bg-[#0b1526] border-white/15 text-neutral-100' : 'bg-white border-slate-200 text-slate-900'}`}>
+            <SquareLoader label={authTransition === 'login' ? t.authLoadingLogin : t.authLoadingLogout} />
+          </div>
         </div>
       )}
     </div>
