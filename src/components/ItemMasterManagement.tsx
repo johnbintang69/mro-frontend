@@ -123,6 +123,7 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
   const [selectedRowId, setSelectedRowId] = useState<number | null>(null);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editForm, setEditForm] = useState<MasterItemRow | null>(null);
+  const [uomDropdownOpen, setUomDropdownOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const isDarkMode = theme === 'dark';
@@ -219,6 +220,7 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
         setToast('Mock update successful');
       }
       setIsEditOpen(false);
+      setUomDropdownOpen(false);
       setEditForm(null);
       setSelectedRowId(null);
     } catch (err) {
@@ -605,7 +607,7 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
               <h3 className="text-base font-bold flex items-center gap-2" style={{ color: '#0284C7' }}>
                 <Edit size={18} /> {t.editTitle}
               </h3>
-              <button type="button" onClick={() => { setIsEditOpen(false); setEditForm(null); setSelectedRowId(null); }} className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer">
+              <button type="button" onClick={() => { setIsEditOpen(false); setUomDropdownOpen(false); setEditForm(null); setSelectedRowId(null); }} className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer">
                               <X size={20} />
                             </button>
             </div>
@@ -710,16 +712,46 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
                         <label className="block text-[10px] font-bold uppercase tracking-wider mb-1 opacity-70" style={{ color: 'var(--color-text-secondary)' }}>CN</label>
                         <input type="text" value={editForm.cn_uom} onChange={e => setEditForm({ ...editForm, cn_uom: e.target.value })} className={fieldCls + ' font-mono'} style={fieldStyle} />
                       </div>
-                      <div>
+                      <div className="relative">
                         <label className="block text-[10px] font-bold uppercase tracking-wider mb-1 opacity-70" style={{ color: 'var(--color-text-secondary)' }}>EN</label>
-                        <CustomSelect
+                        <input
+                          type="text"
                           value={editForm.en_uom}
-                          onChange={val => setEditForm({ ...editForm, en_uom: val.toUpperCase() })}
-                          options={UOM_OPTIONS.map(opt => ({ value: opt.value, label: `${opt.value} · ${opt.label}` }))}
-                          placeholder="—"
-                          triggerStyle={fieldStyle}
-                          triggerClassName={fieldCls + ' font-mono'}
+                          onChange={e => { setEditForm({ ...editForm, en_uom: e.target.value.toUpperCase() }); setUomDropdownOpen(true); }}
+                          onFocus={() => setUomDropdownOpen(true)}
+                          onBlur={() => { window.setTimeout(() => setUomDropdownOpen(false), 150); }}
+                          className={fieldCls + ' font-mono'}
+                          style={fieldStyle}
+                          placeholder="e.g. PCS"
+                          autoComplete="off"
                         />
+                        {uomDropdownOpen && (() => {
+                          const q = (editForm.en_uom || '').trim().toUpperCase();
+                          const filtered = UOM_OPTIONS.filter(opt => {
+                            if (!q) return true;
+                            const hay = `${opt.value} ${opt.label}`.toUpperCase();
+                            return hay.includes(q);
+                          }).slice(0, 12);
+                          if (filtered.length === 0) return null;
+                          return (
+                            <div className="absolute z-[80] mt-1 w-full min-w-[280px] rounded-xl border shadow-2xl shadow-slate-900/15 backdrop-blur-xl bg-white/95 border-slate-200/90 dark:bg-[#111e35]/95 dark:border-sky-400/25 dark:shadow-black/60 max-h-56 overflow-y-auto p-1">
+                              {filtered.map(opt => {
+                                const isActive = (editForm.en_uom || '').toUpperCase() === opt.value.toUpperCase();
+                                return (
+                                  <button
+                                    key={opt.value}
+                                    type="button"
+                                    onMouseDown={(e) => { e.preventDefault(); setEditForm({ ...editForm, en_uom: opt.value.toUpperCase() }); setUomDropdownOpen(false); }}
+                                    className={`w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors cursor-pointer ${isActive ? 'bg-sky-500/15 text-sky-700 font-semibold dark:bg-sky-500/25 dark:text-sky-200' : 'text-slate-700 hover:bg-sky-500/10 dark:text-slate-200 dark:hover:bg-white/10'}`}
+                                  >
+                                    <span className="text-xs font-mono font-semibold">{opt.value}</span>
+                                    <span className="text-[10px] opacity-70 truncate">{opt.label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>
