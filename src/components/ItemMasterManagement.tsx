@@ -449,11 +449,11 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
 
       {/* ===== FILTER ===== */}
       <div
-        className="glass-surface rounded-2xl border p-4 flex flex-col lg:flex-row items-stretch lg:items-center gap-3 relative z-30"
+        className="glass-surface rounded-2xl border p-4 flex flex-col lg:flex-row flex-wrap items-stretch lg:items-center gap-3 relative z-30"
         style={{ borderColor: 'var(--color-border)' }}
       >
         <label
-          className="flex items-center gap-2 cursor-pointer select-none text-sm px-3 py-2.5 rounded-xl border shrink-0 glass-pill border-slate-300/50 dark:border-white/15"
+          className="flex items-center gap-2 cursor-pointer select-none text-sm px-3 py-2.5 rounded-xl border shrink-0 whitespace-nowrap glass-pill border-slate-300/50 dark:border-white/15"
         >
           <input
             type="checkbox"
@@ -461,10 +461,10 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
             onChange={e => { setOnlyIncomplete(e.target.checked); resetPage(); triggerLoading(); }}
             className="w-4 h-4 accent-blue-600"
           />
-          <span className="font-semibold whitespace-nowrap" style={{ color: 'var(--color-text-primary)' }}>{t.incompleteToggle}</span>
+          <span className="font-semibold" style={{ color: 'var(--color-text-primary)' }}>{t.incompleteToggle}</span>
         </label>
 
-        <div className="relative flex-grow">
+        <div className="relative flex-1 min-w-[260px]">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-50" />
           <input
             type="text"
@@ -482,7 +482,7 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
             { value: 'ALL', label: `${t.catLabel}: ${t.allOption}` },
             ...catOptions.map(o => ({ value: o.value, label: o.label }))]}
           placeholder={t.allOption}
-          className="min-w-[240px]"
+          className="w-full sm:w-[260px] lg:w-[280px] shrink-0"
           triggerClassName="!px-3 !py-2.5 !text-sm !rounded-xl"
         />
       </div>
