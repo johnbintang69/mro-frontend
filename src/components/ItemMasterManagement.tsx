@@ -165,7 +165,7 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
         setItems(res.items.map(mapApiRow));
         setTotalItemsCount(res.total);
       } catch (err) {
-        setToast('Failed to fetch master items from API');
+        setToast(t.failFetch);
         console.error(err);
       } finally {
         setIsLoading(false);
@@ -185,7 +185,7 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
         // Validasi: jika item_type (erp_category) kosong atau "-" jangan submit
         const itemType = editForm.erp_category || '';
         if (!itemType || isBlankValue(itemType)) {
-          setToast('Pilih kategori ERP Category terlebih dahulu sebelum menyimpan');
+          setToast(t.catRequired);
           setIsSubmitting(false);
           return;
         }
@@ -200,7 +200,7 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
         const rawEnUom = (editForm.en_uom || '').trim();
         const baseUnit = mapToStandardBaseUnit(rawEnUom);
         if (!rawEnUom || !baseUnit) {
-          setToast('Unit of Measure (EN) wajib diisi — base_unit tidak boleh kosong');
+          setToast(t.uomEnRequired);
           setIsSubmitting(false);
           return;
         }
@@ -222,11 +222,11 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
 
         const newRow = mapApiRow(updated);
         setItems(prev => prev.map(r => r.id === newRow.id ? newRow : r));
-        setToast('Item updated successfully');
+        setToast(t.successUpdate);
       } else {
         // Mock update
         setItems(prev => prev.map(r => r.id === editForm.id ? { ...editForm } : r));
-        setToast('Mock update successful');
+        setToast(t.successUpdate);
       }
       setIsEditOpen(false);
       setUomDropdownOpen(false);
@@ -234,7 +234,7 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
       setSelectedRowId(null);
     } catch (err) {
       console.error('[ItemMaster] Update error:', err);
-      setToast('Update failed: ' + (err as Error).message);
+      setToast(t.failUpdate + ': ' + (err as Error).message);
     } finally {
       setIsSubmitting(false);
     }
@@ -298,6 +298,15 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
       translateSuccess: 'Penerjemahan berhasil diterapkan',
       mapSuccess: 'UoM berhasil di-mapping',
       mapOverride: 'EN UoM di-override (manual)',
+      uomEnRequired: 'Unit of Measure (EN) wajib diisi — base_unit tidak boleh kosong',
+      translateNoCjk: 'Tidak ada teks Mandarin yang terdeteksi untuk diterjemahkan',
+      translateEmptyCn: 'CN Description kosong, tidak bisa diterjemahkan',
+      mapEmptyUom: 'CN UoM / EN UoM kosong, tidak bisa auto-map',
+      failFetch: 'Gagal memuat data master item dari API',
+      failUpdate: 'Gagal memperbarui data',
+      catRequired: 'Pilih kategori ERP Category terlebih dahulu sebelum menyimpan',
+      successUpdate: 'Item updated successfully',
+      mockSuccess: 'Mock update successful',
       active: 'Aktif',
       inactive: 'Nonaktif',
       parentNo: 'Parent Item No.',
@@ -319,6 +328,15 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
       translateSuccess: 'Translation applied',
       mapSuccess: 'UoM mapped successfully',
       mapOverride: 'EN UoM overridden (manual)',
+      uomEnRequired: 'Unit of Measure (EN) is required — base_unit cannot be empty',
+      translateNoCjk: 'No Chinese text detected to translate',
+      translateEmptyCn: 'CN Description is empty, nothing to translate',
+      mapEmptyUom: 'CN UoM / EN UoM is empty, cannot auto-map',
+      failFetch: 'Failed to fetch master items from API',
+      failUpdate: 'Failed to update data',
+      catRequired: 'Select an ERP Category before saving',
+      successUpdate: 'Item updated successfully',
+      mockSuccess: 'Mock update successful',
       active: 'Active',
       inactive: 'Inactive',
       parentNo: 'Parent Item No.',
@@ -345,6 +363,15 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
       inactive: '非活跃',
       parentNo: '上级物料编号',
       uomLabel: '计量单位 (CN/EN)',
+      uomEnRequired: '计量单位 (EN) 为必填项 — base_unit 不能为空',
+      translateNoCjk: '未检测到可翻译的中文文本',
+      translateEmptyCn: '中文描述为空，无法翻译',
+      mapEmptyUom: '中文单位 / 英文单位为空，无法自动映射',
+      failFetch: '无法从 API 获取物料主数据',
+      failUpdate: '更新数据失败',
+      catRequired: '保存前请先选择 ERP 类别',
+      successUpdate: '物料更新成功',
+      mockSuccess: '模拟更新成功',
     },
   }[lang];
 
@@ -658,13 +685,13 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
                               setEditForm({ ...editForm, en_desc: clean });
                               showToast(t.translateSuccess);
                             } else if (!hasUntranslatedCjk(cn)) {
-                              showToast('Tidak ada teks Mandarin yang terdeteksi untuk diterjemahkan');
+                              showToast(t.translateNoCjk);
                             } else {
                               setEditForm({ ...editForm, en_desc: clean || 'Description' });
                               showToast(t.translateSuccess);
                             }
                           } else {
-                            showToast('CN Description kosong, tidak bisa diterjemahkan');
+                            showToast(t.translateEmptyCn);
                           }
                         }}
                         className="text-blue-500 hover:underline text-xs cursor-pointer"
@@ -688,7 +715,7 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
                           const cn = (editForm.cn_uom || '').trim();
                           const en = (editForm.en_uom || '').trim().toUpperCase();
                           if (!cn && !en) {
-                            showToast('CN UoM / EN UoM kosong, tidak bisa auto-map');
+                            showToast(t.mapEmptyUom);
                             return;
                           }
                           // Bidirectional: if CN filled, map to EN; else if EN filled, map to CN
