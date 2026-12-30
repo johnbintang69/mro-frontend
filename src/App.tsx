@@ -583,7 +583,6 @@ export default function App() {
 
   // Filters — `draft` is what the user edits, `applied` is what actually filters the table
   const [draftFilters, setDraftFilters] = useState<FilterState>(EMPTY_FILTERS);
-  const [appliedFilters, setAppliedFilters] = useState<FilterState>(EMPTY_FILTERS);
   const [isLoading, setIsLoading] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -789,19 +788,19 @@ export default function App() {
     // In API mode, tx_code 41 scopes by MY_DEPT already — no local dept filter (dept is department_id).
     // Only filter in mock mode (dept is department name string) or ADMIN ONLY (filter by applied dept).
     const isDeptMatch = USE_MOCK
-      ? (activeDept === "ADMIN ONLY" ? (appliedFilters.adminDept === "ALL" || rec.dept === appliedFilters.adminDept) : rec.dept === activeDept)
-      : (activeDept === "ADMIN ONLY" ? (appliedFilters.adminDept === "ALL" || getDeptName(rec) === appliedFilters.adminDept) : true);
+      ? (activeDept === "ADMIN ONLY" ? (draftFilters.adminDept === "ALL" || rec.dept === draftFilters.adminDept) : rec.dept === activeDept)
+      : (activeDept === "ADMIN ONLY" ? (draftFilters.adminDept === "ALL" || getDeptName(rec) === draftFilters.adminDept) : true);
 
     // Date filter: rows without a parseable date (empty string) must not be silently dropped.
-    const isDateMatch = !rec.date || (rec.date >= appliedFilters.from && rec.date <= appliedFilters.to);
-    const isIssuedMatch = rec.issuedNo.toLowerCase().includes(appliedFilters.issuedNo.toLowerCase());
+    const isDateMatch = !rec.date || (rec.date >= draftFilters.from && rec.date <= draftFilters.to);
+    const isIssuedMatch = rec.issuedNo.toLowerCase().includes(draftFilters.issuedNo.toLowerCase());
     const qItem = (draftFilters.itemNo || '').toLowerCase();
     const isItemMatch = !qItem
       || rec.itemNo.toLowerCase().includes(qItem)
       || (rec.nameEN || '').toLowerCase().includes(qItem)
       || (rec.nameCN || '').toLowerCase().includes(qItem)
       || ((masterItems[rec.itemNo]?.nameCN || '') as string).toLowerCase().includes(qItem);
-    const isStatusMatch = appliedFilters.status === "ALL" || rec.status === appliedFilters.status;
+    const isStatusMatch = draftFilters.status === "ALL" || rec.status === draftFilters.status;
 
     return isDeptMatch && isDateMatch && isIssuedMatch && isItemMatch && isStatusMatch;
   });
@@ -930,18 +929,17 @@ export default function App() {
     };
   }, []);
 
-  const handleApplyFilter = () => {
-    setAppliedFilters({ ...draftFilters });
-    setCurrentPage(1); // Reset pagination on search
-    setSelectedId(null); // Clear selection on search
-  };
-
   const handleResetFilter = () => {
     setDraftFilters(EMPTY_FILTERS);
-    setAppliedFilters(EMPTY_FILTERS);
     setCurrentPage(1);
     setSelectedId(null);
   };
+
+  // Live filter: reset pagination (and selection) whenever any filter value changes.
+  useEffect(() => {
+    setCurrentPage(1);
+    setSelectedId(null);
+  }, [draftFilters.from, draftFilters.to, draftFilters.issuedNo, draftFilters.itemNo, draftFilters.adminDept, draftFilters.status]);
 
   const recordCount = filteredRecords.length;
   const currentSelection = mroRecords.find(r => r.id === selectedId);
