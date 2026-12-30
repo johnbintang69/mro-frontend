@@ -712,17 +712,14 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
                       </div>
                       <div>
                         <label className="block text-[10px] font-bold uppercase tracking-wider mb-1 opacity-70" style={{ color: 'var(--color-text-secondary)' }}>EN</label>
-                        <input 
-                          type="text" 
-                          list="uom-options" 
-                          value={editForm.en_uom} 
-                          onChange={e => setEditForm({ ...editForm, en_uom: e.target.value.toUpperCase() })} 
-                          className={fieldCls + ' font-mono'} 
-                          style={fieldStyle} 
+                        <CustomSelect
+                          value={editForm.en_uom}
+                          onChange={val => setEditForm({ ...editForm, en_uom: val.toUpperCase() })}
+                          options={UOM_OPTIONS.map(opt => ({ value: opt.value, label: `${opt.value} · ${opt.label}` }))}
+                          placeholder="—"
+                          triggerStyle={fieldStyle}
+                          triggerClassName={fieldCls + ' font-mono'}
                         />
-                        <datalist id="uom-options">
-                          {UOM_OPTIONS.map(opt => <option key={opt.value} value={opt.value} label={opt.label} />)}
-                        </datalist>
                       </div>
                     </div>
                   </div>
