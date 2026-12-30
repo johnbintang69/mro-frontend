@@ -221,8 +221,8 @@ const I18N = {
     show: "Tampilkan",
     rows: "baris",
     // Modal Add
-    addTitle: "Tambah Data MRO Baru",
-    addDesc: "Catat pengeluaran material MRO (Mutasi Internal / WMS Outbound).",
+    addTitle: "Tambah Data Consumable",
+    addDesc: "Catat pengeluaran material Consumable (Mutasi Internal / WMS Outbound).",
     labelDept: "Departemen",
     labelItemNo: "Item No.",
     labelItemDesc: "Keterangan Item (Trilingual)",
@@ -246,7 +246,7 @@ const I18N = {
     btnCancel: "Batal",
     btnSave: "Save",
     // Modal Edit
-    editTitle: "Update Data MRO",
+    editTitle: "Update Data Consumable",
     editIssuedDate: "Issued Date",
     editUom: "Unit of Measure",
     editScrapClass: "Klasifikasi Waste/Scrap",
@@ -353,8 +353,8 @@ const I18N = {
         data: "Records",
     show: "Show",
     rows: "rows",
-    addTitle: "Add New MRO Data",
-    addDesc: "Record MRO material issue (Internal Mutation / WMS Outbound).",
+    addTitle: "Add New Consumable Data",
+    addDesc: "Record Consumable material issue (Internal Mutation / WMS Outbound).",
     labelDept: "Department",
     labelItemNo: "Item No.",
     labelItemDesc: "Item Description (Trilingual)",
@@ -377,7 +377,7 @@ const I18N = {
     validateMsg: "Validation: Total Quantity must not exceed Available Quantity. The Save button is disabled when validation fails.",
     btnCancel: "Cancel",
     btnSave: "Save",
-    editTitle: "Update MRO Data",
+    editTitle: "Update Consumable Data",
     editIssuedDate: "Issued Date",
     editUom: "Unit of Measure",
     editScrapClass: "Waste/Scrap Classification",
@@ -483,8 +483,8 @@ const I18N = {
         data: "记录数",
     show: "显示",
     rows: "行",
-    addTitle: "新增 MRO 数据",
-    addDesc: "登记 MRO 物料领用（内部调拨 / WMS 出库）。",
+    addTitle: "新增 Consumable 数据",
+    addDesc: "登记 Consumable 物料领用（内部调拨 / WMS 出库）。",
     labelDept: "部门",
     labelItemNo: "物料编号",
     labelItemDesc: "物料描述（三语）",
@@ -520,7 +520,7 @@ const I18N = {
     tblItemCN: "[CN]",
     validateMsg: "保存前请确保所有字段有效。",
     btnCancel: "取消",
-    editTitle: "更新 MRO 数据",
+    editTitle: "更新 Consumable 数据",
     editIssuedDate: "出库日期",
     editUom: "计量单位",
     editScrapClass: "报废分类",
@@ -1869,12 +1869,10 @@ export default function App() {
             </div>
             <div>
               <label className="text-[10px] font-bold uppercase mb-1 block" style={{ color: 'var(--color-text-secondary)' }}>{t.receiptDate}</label>
-              <input
-                type="date"
+              <CustomDatePicker
                 value={addReceiptDate}
-                onChange={e => setAddReceiptDate(e.target.value)}
-                className="w-full rounded-lg px-3 py-2 border text-xs font-mono focus:outline-none focus:ring-2 focus:ring-sky-500/40 bg-white/95 dark:bg-[#111e35] border-slate-300/70 dark:border-white/15"
-                style={{ color: 'var(--color-text-primary)' }}
+                onChange={(val) => setAddReceiptDate(val)}
+                theme={theme === 'dark' ? 'dark' : 'light'}
               />
             </div>
             <div>

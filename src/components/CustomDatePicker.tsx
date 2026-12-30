@@ -54,7 +54,7 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
     calPanelRef.current.style.left = `${left}px`;
     calPanelRef.current.style.bottom = 'auto';
     calPanelRef.current.style.position = 'fixed';
-    calPanelRef.current.style.zIndex = '90';
+    calPanelRef.current.style.zIndex = '120';
   };
 
   useLayoutEffect(() => {
@@ -159,20 +159,20 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
       </div>
 
       {open && createPortal(
-        <div ref={portalRef} className="fixed top-0 left-0 w-full h-full z-[90] flex items-center justify-center pointer-events-none">
+        <div ref={portalRef} className="fixed top-0 left-0 w-full h-full z-[120] flex items-center justify-center pointer-events-none">
           <div
             ref={calPanelRef}
             className={`relative w-80 max-w-full rounded-xl border shadow-xl p-3 ${popupBg} overflow-hidden pointer-events-auto`}
           >
-            <div className="flex items-center justify-between mb-3 gap-2">
+            <div className="flex items-center justify-between mb-3 gap-2 min-h-[30px]">
               <div className="flex items-center gap-1">
                 <button type="button" onClick={handlePrevMonth} className="p-1 rounded hover:bg-neutral-500/10"><ChevronLeft size={15} /></button>
-                <span className="text-xs font-bold uppercase tracking-wide w-20 text-center">{monthName}</span>
+                <span className="text-xs font-bold uppercase tracking-wide w-20 text-center leading-5">{monthName}</span>
                 <button type="button" onClick={handleNextMonth} className="p-1 rounded hover:bg-neutral-500/10"><ChevronRight size={15} /></button>
               </div>
               <div className="flex items-center gap-1">
                 <button type="button" onClick={handlePrevYear} className="p-1 rounded hover:bg-neutral-500/10"><ChevronLeft size={15} /></button>
-                <span className="text-xs font-bold font-mono w-12 text-center">{year}</span>
+                <span className="text-xs font-bold font-mono w-14 text-center leading-5 py-0.5 inline-flex items-center justify-center">{year}</span>
                 <button type="button" onClick={handleNextYear} className="p-1 rounded hover:bg-neutral-500/10"><ChevronRight size={15} /></button>
               </div>
             </div>
