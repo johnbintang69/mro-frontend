@@ -734,7 +734,7 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
                           }).slice(0, 12);
                           if (filtered.length === 0) return null;
                           return (
-                            <div className="absolute z-[80] mt-1 w-full min-w-[280px] rounded-xl border shadow-2xl shadow-slate-900/15 backdrop-blur-xl bg-white/95 border-slate-200/90 dark:bg-[#111e35]/95 dark:border-sky-400/25 dark:shadow-black/60 max-h-56 overflow-y-auto p-1">
+                            <div className="absolute right-0 z-[80] mt-1 w-auto min-w-[220px] max-w-[260px] rounded-xl border shadow-2xl shadow-slate-900/15 backdrop-blur-xl bg-white/95 border-slate-200/90 dark:bg-[#111e35]/95 dark:border-sky-400/25 dark:shadow-black/60 max-h-56 overflow-y-auto p-1">
                               {filtered.map(opt => {
                                 const isActive = (editForm.en_uom || '').toUpperCase() === opt.value.toUpperCase();
                                 return (
@@ -742,7 +742,7 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
                                     key={opt.value}
                                     type="button"
                                     onMouseDown={(e) => { e.preventDefault(); setEditForm({ ...editForm, en_uom: opt.value.toUpperCase() }); setUomDropdownOpen(false); }}
-                                    className={`w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors cursor-pointer ${isActive ? 'bg-sky-500/15 text-sky-700 font-semibold dark:bg-sky-500/25 dark:text-sky-200' : 'text-slate-700 hover:bg-sky-500/10 dark:text-slate-200 dark:hover:bg-white/10'}`}
+                                    className={`w-full flex flex-col gap-0.5 rounded-lg px-3 py-2 text-left transition-colors cursor-pointer ${isActive ? 'bg-sky-500/15 text-sky-700 font-semibold dark:bg-sky-500/25 dark:text-sky-200' : 'text-slate-700 hover:bg-sky-500/10 dark:text-slate-200 dark:hover:bg-white/10'}`}
                                   >
                                     <span className="text-xs font-mono font-semibold">{opt.value}</span>
                                     <span className="text-[10px] opacity-70 truncate">{opt.label}</span>
