@@ -79,6 +79,8 @@ export interface MroRecord {
   outboundValidated?: boolean;
   gr_id?: number;  // new: gr_id from tx_code 41
   wip_id?: number;  // new: wip_id from tx_code 41
+  logged: string;    // email pembuat data (asli dari backend tx_code 41)
+  pr_applicant: string; // nama tampilan pemilik akun (contoh: "Normal IT User")
   [key: string]: any;
 }
 
@@ -149,8 +151,14 @@ function mapDashboardRowToRecord(r: any): MroRecord {
   const wipId = Number(r.wip_id);
   const receiptDate = r.receipt_date ? new Date(r.receipt_date) : null;
   const validDate = receiptDate && !isNaN(receiptDate.getTime()) ? receiptDate : null;
+  // Jika receipt_date sudah dalam format YYYY-MM-DD polos, gunakan langsung tanpa konversi WIB
+  const receiptDateStr = String(r.receipt_date || '').trim();
+  const normalizedDate = receiptDateStr && /^\d{4}-\d{2}-\d{2}$/.test(receiptDateStr) ? receiptDateStr : wibDateStr(r.receipt_date);
   const wasteScrap = r.waste_scrap;
   const status = typeof wasteScrap === 'string' && wasteScrap.trim() ? wasteScrap : 'In use';
+  // Ambil logged & pr_applicant dari payload, fallback ke field lama
+  const logged = r.logged || r.applicant || '';
+  const prApplicant = r.pr_applicant || logged || '';
   return {
     ...r,
     // React key / row selection: unique per (gr_id, wip_id)
@@ -161,16 +169,19 @@ function mapDashboardRowToRecord(r: any): MroRecord {
     dept_name: r.department_name || '',
     department_id: r.department_id || 0,
     issuedNo: r.receipt_no || '',
-    date: wibDateStr(r.receipt_date),
+    date: normalizedDate,
     itemNo: r.item_no_src || '',
     nameEN: r.item_desc || '',
     nameCN: r.item_desc_src || '',
     uom: r.base_unit || r.q || r.base_unit_src || 'PCS',
     qty: Number(r.total_pro || r.qty || 0),
-    applicant: r.logged || '',
+    applicant: logged || '',       // ambil logged utama untuk kolom PEMOHON
     location: r.warehouse || '',
     status,
     createdAtMs: validDate ? validDate.getTime() : Date.now(),
+    // Simpan sebagai record tersendiri agar bisa dipakai tooltip/button delete
+    logged,
+    pr_applicant: prApplicant,
   } as MroRecord;
 }
 
@@ -489,6 +500,8 @@ function ensureStorage() {
         location: `TMAI-${String(i + 1).padStart(3, '0')}`,
         status,
         createdAtMs: Date.now() - 86400000 * (20 - i),
+        logged: applicant, // fallback to applicant for seeded data
+        pr_applicant: applicant,
       });
     }
     writeJson(RECORDS_KEY, initialRecords);
@@ -521,6 +534,7 @@ let mockSearchStock: any[] = [
 let mockDashboardRows: any[] = [];
 // Current mock session (set by login()) — used so inserted rows carry the right dept/logged.
 let mockLoggedEmail = 'pmc1@tmai.co.id';
+let mockLoggedName = 'Mock PMC User';
 let mockDeptId = '18';
 
 const MOCK_DASHBOARD_SEED: any[] = [
@@ -528,7 +542,7 @@ const MOCK_DASHBOARD_SEED: any[] = [
     gr_id: 101,
     wip_id: 201,
     session_id: 'sess_001',
-    receipt_date: '2026-12-28T16:00:00.000Z',
+    receipt_date: '2026-12-29',
     receipt_no: 'GR-2026-001',
     item_id: '1903',
     item_no_src: 'MDD00541',
@@ -539,6 +553,7 @@ const MOCK_DASHBOARD_SEED: any[] = [
     base_unit: 'PCS',
     warehouse: 'WH-01',
     logged: 'pmc1@tmai.co.id',
+    pr_applicant: 'Normal PMC User',
     waste_scrap: 'inuse',
     department_id: '18',
   },
@@ -546,7 +561,7 @@ const MOCK_DASHBOARD_SEED: any[] = [
     gr_id: 102,
     wip_id: 202,
     session_id: 'sess_002',
-    receipt_date: '2026-12-28T16:00:00.000Z',
+    receipt_date: '2026-12-30',
     receipt_no: 'GR-2026-002',
     item_id: '1873',
     item_no_src: 'MLH00439',
@@ -557,6 +572,7 @@ const MOCK_DASHBOARD_SEED: any[] = [
     base_unit: 'PCS',
     warehouse: 'WH-02',
     logged: 'it1@tmai.co.id',
+    pr_applicant: 'Normal IT User',
     waste_scrap: 'inuse',
     department_id: '18',
   },
@@ -640,6 +656,8 @@ export const mroApi = {
       outboundValidated: record.outboundValidated,
       outboundValidatedBy: record.outboundValidatedBy,
       outboundValidatedAt: record.outboundValidatedAt,
+      logged: record.logged || record.applicant,
+      pr_applicant: record.pr_applicant || record.applicant,
     };
     records.unshift(next);
     writeJson(RECORDS_KEY, records);
@@ -686,6 +704,7 @@ export const mroApi = {
       rbac_role: isItUser ? 'NORMAL_USER' : 'PMC_ADMIN',
     };
     mockLoggedEmail = email || 'pmc1@tmai.co.id';
+    mockLoggedName = isItUser ? 'Mock IT User' : 'Mock PMC User';
     mockDeptId = mockDeptIdNum;
     const mockRes: LoginResult = {
       token: 'mock-token',
@@ -806,12 +825,7 @@ export const mroApi = {
     const batch_session_id = Date.now().toString();
     const total_items = payload.items.length;
     const total_qty = payload.items.reduce((sum, item) => sum + item.qty, 0);
-    // Backend stores receipt_date as ISO UTC of the previous day 16:00Z (i.e. 00:00 WIB of that date).
-    const isoDate = (() => {
-      const d = new Date(payload.receipt_date + 'T00:00:00Z');
-      d.setUTCDate(d.getUTCDate() - 1);
-      return `${d.toISOString().slice(0, 10)}T16:00:00.000Z`;
-    })();
+    const isoDate = payload.receipt_date; // sudah format YYYY-MM-DD dari input user
 
     const itemsResponse = payload.items.map((item, idx) => {
       const stockIdx = mockSearchStock.findIndex(s => String(s.item_id) === String(item.item_id));
@@ -838,6 +852,7 @@ export const mroApi = {
         base_unit: stock?.q || 'PCS',
         warehouse: payload.warehouse,
         logged: mockLoggedEmail,
+        pr_applicant: mockLoggedName,
         waste_scrap: 'inuse',
         department_id: mockDeptId,
       };

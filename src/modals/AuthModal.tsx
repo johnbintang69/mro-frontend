@@ -111,7 +111,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div>
           <label className="block text-[10px] font-bold uppercase mb-1.5 text-slate-700 dark:text-slate-200">{t.passwordPlaceholder}</label>
           <div className="relative">
-            <input type={showPwd ? 'text' : 'password'} placeholder="••••••••"
+            <input type={showPwd ? 'text' : 'password'} placeholder="password"
                    value={password} onChange={e => setPassword(e.target.value)}
                    onKeyDown={handleKey}
                    className="glass-input w-full rounded-xl px-3 py-2.5 pr-10 border text-sm outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 transition-colors"

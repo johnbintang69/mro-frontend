@@ -948,10 +948,9 @@ export default function App() {
   const deleteLocked = currentSelection ? getAgeStatus(currentSelection.createdAtMs).isExpired : true;
   const isAdminOnlyRole = authUser?.rbac_role === 'ADMIN_ONLY';
   const normalize = (val?: string) => (val ?? '').trim().toLowerCase();
-  const rowOwner = normalize((currentSelection as any)?.logged);
+  const rowOwnerEmail = normalize((currentSelection as any)?.logged);
   const isRowOwner = Boolean(
-    rowOwner &&
-    (rowOwner === normalize(authUser?.name) || rowOwner === normalize(authUser?.email))
+    rowOwnerEmail && (rowOwnerEmail === normalize(authUser?.email))
   );
   const deleteOwnershipDenied = !!selectedId && !isAdminOnlyRole && !isRowOwner;
   const deleteDisabled = !selectedId || (!isAdminOnlyRole && (deleteLocked || !isRowOwner));
@@ -972,7 +971,7 @@ export default function App() {
     // Ownership: only ADMIN_ONLY may delete any row; everyone else (incl. PMC_ADMIN) only their own rows.
     if (authUser?.rbac_role !== 'ADMIN_ONLY') {
       const owner = normalize((targetRec as any)?.logged);
-      const me = normalize(authUser?.name) || normalize(authUser?.email);
+      const me = normalize(authUser?.email);
       if (!owner || !me || owner !== me) {
         showToast('Hanya pembuat data atau Admin yang dapat menghapus');
         return;
@@ -1801,7 +1800,7 @@ export default function App() {
                           return cn || en || '—';
                         })()}
                       </td>
-                      <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle">{rec.applicant}</td>
+                      <td className="px-4 py-3.5 text-left whitespace-nowrap align-middle">{rec.pr_applicant || rec.logged || ''}</td>
                       <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono" style={{ color: 'var(--color-text-secondary)' }}>{rec.location}</td>
                       <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle">
                         <span className={`px-2 py-1 rounded-md text-[9px] font-bold inline-flex items-center gap-1.5 ${rec.status === 'In use' ? 'bg-green-100 text-green-700 border border-green-200' : 'bg-rose-100 text-rose-700 border border-rose-200'}`}>
