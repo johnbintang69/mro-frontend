@@ -420,7 +420,7 @@ const I18N = {
   },
   CN: {
     backBtn: "返回 KEK 报表 (iWeb)",
-    pageTitle: "耗材数据模块",
+    pageTitle: "耗材数据",
     pageSubtitle: "内部领用与报废追踪 • 符合海关 PER-24/BC/2023 规范",
     loginDept: "登录部门 (RBAC):",
     deptReadOnly: "当前活动部门:",
