@@ -1,17 +1,17 @@
 # Graph Report - mro-frontend  (2026-12-30)
 
 ## Corpus Check
-- 36 files · ~97,888 words
+- 36 files · ~97,753 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: .example 1, (none) 1)
 
 ## Summary
-- 311 nodes · 557 edges · 15 communities (10 shown, 5 thin omitted)
+- 314 nodes · 559 edges · 15 communities (10 shown, 5 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 1 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `5bb016b7`
+- Built from commit: `0ececaa2`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -20,7 +20,7 @@
 - ItemMasterManagement.tsx
 - mroApi.ts
 - package.json
-- AuthUser
+- App.tsx
 - compilerOptions
 - App.tsx
 - compilerOptions
@@ -31,7 +31,7 @@
 - tailwind.config.js
 
 ## God Nodes (most connected - your core abstractions)
-1. `App()` - 46 edges
+1. `App()` - 45 edges
 2. `ItemMasterManagement()` - 22 edges
 3. `compilerOptions` - 20 edges
 4. `react` - 17 edges
@@ -60,28 +60,28 @@
 ## Communities (15 total, 5 thin omitted)
 
 ### Community 0 - "WasteScrapManagement.tsx"
-Cohesion: 0.06
-Nodes (39): lucide-react, react, react-dom, AppTab, EMPTY_FILTERS, I18N, LangKey, ConfirmDetail (+31 more)
+Cohesion: 0.07
+Nodes (33): dependencies, lucide-react@^1.90.0, react@^19.3.1, react-dom@^19.3.1, lucide-react, react, react-dom, ConfirmDetail (+25 more)
 
 ### Community 1 - "ItemMasterManagement.tsx"
 Cohesion: 0.06
 Nodes (38): tx_code 30 Verification Checklist, tx_code 30 Field Mapping, Graphify Node References, RBAC Role vs Departemen, cleanText(), isBlankValue(), isComplete(), ItemMasterManagement() (+30 more)
 
 ### Community 2 - "mroApi.ts"
-Cohesion: 0.06
-Nodes (41): Auth & Login (401), API_BASE_URL, API_ROOT, getAuthToken(), LoginResponse, LoginResult, postTx(), RbacRole (+33 more)
+Cohesion: 0.07
+Nodes (38): Auth & Login (401), API_BASE_URL, API_ROOT, getAuthToken(), LoginResponse, LoginResult, postTx(), RbacRole (+30 more)
 
 ### Community 3 - "package.json"
-Cohesion: 0.07
-Nodes (36): dependencies, lucide-react@^1.90.0, react@^19.3.1, react-dom@^19.3.1, devDependencies, autoprefixer@^10.7.1, oxlint@^1.94.0, postcss@^8.5.34 (+28 more)
+Cohesion: 0.08
+Nodes (32): devDependencies, autoprefixer@^10.7.1, oxlint@^1.94.0, postcss@^8.5.34, tailwindcss@^4.3.5, @tailwindcss/postcss@^4.3.5, @types/node@^26.6.6, @types/react@^19.3.0 (+24 more)
 
-### Community 4 - "AuthUser"
-Cohesion: 0.40
-Nodes (6): AppSession, FilterState, AuthModalProps, AuthUser, Department, ScrapStatus
+### Community 4 - "App.tsx"
+Cohesion: 0.11
+Nodes (22): AppSession, AppTab, EMPTY_FILTERS, FilterState, I18N, LangKey, ThemeDayNightSwitch(), ThemeDayNightSwitchProps (+14 more)
 
 ### Community 5 - "compilerOptions"
 Cohesion: 0.09
-Nodes (17): App(), handleAddItemToList(), handleDelete(), handleEdit(), handleSaveMro(), handleUpdateMro(), refreshMroTable(), showToast() (+9 more)
+Nodes (15): App(), handleAddItemToList(), handleDelete(), handleEdit(), handleSaveMro(), handleUpdateMro(), refreshMroTable(), showToast() (+7 more)
 
 ### Community 6 - "App.tsx"
 Cohesion: 0.09
@@ -92,8 +92,8 @@ Cohesion: 0.12
 Nodes (16): compilerOptions, allowImportingTsExtensions, erasableSyntaxOnly, lib, module, moduleDetection, noEmit, noFallthroughCasesInSwitch (+8 more)
 
 ### Community 9 - ".oxlintrc.json"
-Cohesion: 0.40
-Nodes (4): DASH_LABELS, DashboardSummaryProps, WasteScrapManagementProps, MroRecord
+Cohesion: 0.33
+Nodes (5): DASH_LABELS, DashboardSummaryProps, WasteScrapManagementProps, mroApi, MroRecord
 
 ### Community 10 - "vite-env.d.ts"
 Cohesion: 0.33
@@ -101,23 +101,23 @@ Nodes (5): plugins, rules, react/only-export-components, react/rules-of-hooks, $
 
 ## Knowledge Gaps
 - **3 isolated node(s):** `tx_code 30 Verification Checklist`, `Graphify Node References`, `RBAC Role vs Departemen`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 156 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 160 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **5 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `App()` connect `compilerOptions` to `WasteScrapManagement.tsx`, `ItemMasterManagement.tsx`, `mroApi.ts`, `CustomDatePicker`?**
-  _High betweenness centrality (0.126) - this node is a cross-community bridge._
+- **Why does `App()` connect `compilerOptions` to `WasteScrapManagement.tsx`, `ItemMasterManagement.tsx`, `mroApi.ts`, `App.tsx`, `CustomDatePicker`?**
+  _High betweenness centrality (0.124) - this node is a cross-community bridge._
 - **What connects `tx_code 30 Verification Checklist`, `Graphify Node References`, `RBAC Role vs Departemen` to the rest of the system?**
   _3 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `WasteScrapManagement.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.06409130816505706 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `WasteScrapManagement.tsx` to `ItemMasterManagement.tsx`, `package.json`, `.oxlintrc.json`?**
-  _High betweenness centrality (0.095) - this node is a cross-community bridge._
+  _Cohesion score 0.06818181818181818 - nodes in this community are weakly interconnected._
+- **Why does `react` connect `WasteScrapManagement.tsx` to `ItemMasterManagement.tsx`, `package.json`, `App.tsx`, `.oxlintrc.json`?**
+  _High betweenness centrality (0.094) - this node is a cross-community bridge._
 - **Should `ItemMasterManagement.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.061224489795918366 - nodes in this community are weakly interconnected._
-- **Why does `lucide-react` connect `WasteScrapManagement.tsx` to `ItemMasterManagement.tsx`, `package.json`, `.oxlintrc.json`?**
+- **Why does `lucide-react` connect `WasteScrapManagement.tsx` to `ItemMasterManagement.tsx`, `package.json`, `App.tsx`, `.oxlintrc.json`?**
   _High betweenness centrality (0.080) - this node is a cross-community bridge._
 - **Should `mroApi.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.06382978723404255 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06565656565656566 - nodes in this community are weakly interconnected._
