@@ -946,6 +946,12 @@ export default function App() {
   const recordCount = filteredRecords.length;
   const currentSelection = mroRecords.find(r => r.id === selectedId);
   const deleteLocked = currentSelection ? getAgeStatus(currentSelection.createdAtMs).isExpired : true;
+  const isAdminOnlyRole = authUser?.rbac_role === 'ADMIN_ONLY';
+  const isRowOwner = !!currentSelection
+    && !!authUser?.email
+    && String((currentSelection as any).logged || '').trim().toLowerCase() === String(authUser.email).trim().toLowerCase();
+  const deleteOwnershipDenied = !!selectedId && !isAdminOnlyRole && !isRowOwner;
+  const deleteDisabled = !selectedId || (!isAdminOnlyRole && (deleteLocked || !isRowOwner));
 
   // Pagination slice
   const pagedRecords = filteredRecords.slice(
@@ -960,6 +966,15 @@ export default function App() {
     const targetId = id ?? selectedId;
     if (!targetId) return;
     const targetRec = mroRecords.find(r => r.id === (targetId as number));
+    // Ownership: only ADMIN_ONLY may delete any row; everyone else (incl. PMC_ADMIN) only their own rows.
+    if (authUser?.rbac_role !== 'ADMIN_ONLY') {
+      const owner = String((targetRec as any)?.logged || '').trim().toLowerCase();
+      const me = String(authUser?.email || '').trim().toLowerCase();
+      if (!owner || !me || owner !== me) {
+        showToast('Hanya pembuat data atau Admin yang dapat menghapus');
+        return;
+      }
+    }
     if (targetRec?.outboundValidated && activeDept !== 'ADMIN ONLY') {
       showToast(lockDeniedMsg);
       return;
@@ -1700,7 +1715,7 @@ export default function App() {
                   }}>
             <Pencil size={14} style={{ color: 'var(--color-text-link)' }} /> {t.btnEdit}
           </button>
-          <button disabled={!selectedId || (deleteLocked && activeDept !== "ADMIN ONLY")} onClick={() => handleDelete()}
+          <button disabled={deleteDisabled} title={deleteOwnershipDenied && authUser?.rbac_role !== 'ADMIN_ONLY' ? 'Hanya pembuat data atau Admin yang dapat menghapus' : ''} onClick={() => handleDelete()}
                   className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed border ${theme === 'light' ? 'bg-red-50 text-red-600 border-red-300 hover:bg-red-100 hover:text-red-700' : 'bg-rose-500/55 text-white border-white/25 backdrop-blur-md hover:bg-rose-500/70 shadow-sm'}`}>
             <Trash2 size={14} /> {t.btnDelete}
           </button>
