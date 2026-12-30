@@ -152,7 +152,7 @@ const I18N = {
     // Sub-header
     backBtn: "Kembali ke KEK Reporting (iWeb)",
     pageTitle: "Consumable Data",
-    pageSubtitle: "Mutasi Internal & Kontrol Pemakaian MRO • DJBC PER-24/BC/2023",
+    pageSubtitle: "Mutasi Internal & Kontrol Pemakaian Consumable • DJBC PER-24/BC/2023",
     loginDept: "Login Dept (RBAC):",
     deptReadOnly: "Departemen Aktif:",
     themeLight: "Terang",
@@ -290,14 +290,14 @@ const I18N = {
   },
   EN: {
     backBtn: "Back to KEK Reporting (iWeb)",
-    pageTitle: "Consumable Data Module",
-    pageSubtitle: "Internal Material Issue & MRO Lifecycle • Compliant with DJBC PER-24/BC/2023",
+    pageTitle: "Consumable Data",
+    pageSubtitle: "Internal Material Issue & Consumable Lifecycle • Compliant with DJBC PER-24/BC/2023",
     loginDept: "Login Dept (RBAC):",
     deptReadOnly: "Active Department:",
     themeLight: "Light",
     themeDark: "Dark",
     themeTitle: "Switch Light / Dark Mode",
-    rbacBanner: "Active RBAC Filter: Showing MRO history belonging to department",
+    rbacBanner: "Active RBAC Filter: Showing Consumable history belonging to department",
     adminBanner: "ADMIN ONLY Mode: Full access to all departments (no 3-day limit).",
     jumpserverTime: "Jumpserver Time",
     fromDate: "From Date",
@@ -427,7 +427,7 @@ const I18N = {
     themeLight: "浅色",
     themeDark: "深色",
     themeTitle: "切换浅色 / 深色模式",
-    rbacBanner: "当前 RBAC 过滤：显示所属部门的 MRO 记录",
+    rbacBanner: "当前 RBAC 过滤：显示所属部门的 Consumable 记录",
     adminBanner: "仅管理员模式：可访问全部部门（无 3 天限制）。",
     jumpserverTime: "跳板机时间",
     fromDate: "开始日期",
@@ -2090,15 +2090,15 @@ export default function App() {
         title={t.confirmTitle}
         description={t.confirmDesc}
         confirmLabel={lang === 'ID' ? 'Ya, Hapus' : lang === 'CN' ? '确认删除' : 'Yes, Delete'}
-        cancelLabel='Batal'
+        cancelLabel={t.btnCancel}
         details={(() => {
           const rec = deleteTargetId != null ? mroRecords.find(r => r.id === deleteTargetId) : undefined;
           if (!rec) return [];
           const item = masterItems[rec.itemNo];
           const itemName = item ? resolveItemName(item, lang) : rec.itemNo;
           return [
-            { label: t.tblIssuedNo || 'NO. PENGELUARAN', value: rec.issuedNo || rec.id.toString() },
-            { label: 'NAMA BARANG', value: itemName || '-' },
+            { label: t.tblIssuedNo || (lang === 'ID' ? 'NO. PENGELUARAN' : lang === 'EN' ? 'ISSUED NO.' : '出库单号'), value: rec.issuedNo || rec.id.toString() },
+            { label: t.colItemName || (lang === 'ID' ? 'NAMA BARANG' : lang === 'EN' ? 'ITEM NAME' : '物品名称'), value: itemName || '-' },
           ];
         })()}
         onConfirm={() => {
