@@ -1,7 +1,7 @@
 # Graph Report - mro-frontend  (2026-12-30)
 
 ## Corpus Check
-- 36 files · ~97,753 words
+- 36 files · ~97,867 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: .example 1, (none) 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `0ececaa2`
+- Built from commit: `4d678539`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
