@@ -1377,6 +1377,7 @@ export default function App() {
 
           <AuthModal open={loginModalOpen} onClose={() => setLoginModalOpen(false)}
                        onAuth={(dept, email, user) => {
+                         setLoginModalOpen(false);
                          setAuthTransition('login');
                          setTimeout(() => {
                            setIsAuthenticated(true);
@@ -1384,7 +1385,6 @@ export default function App() {
                            setCurrentUser(email);
                            setAuthUser(user ?? null);
                            writeSession({ isLoggedIn: true, currentUser: email, currentDept: dept, activeTab: 'mro', authUser: user });
-                           setLoginModalOpen(false);
                            setAuthTransition(null);
                          }, 800);
                        }} t={authT} theme={theme} />
