@@ -196,12 +196,21 @@ export const ItemMasterManagement: React.FC<ItemMasterManagementProps> = ({ lang
           throw new Error('Invalid item ID: ' + editForm.id);
         }
 
+        // Validate base_unit: empty EN UoM must be rejected here (no silent 'PCS' fallback).
+        const rawEnUom = (editForm.en_uom || '').trim();
+        const baseUnit = mapToStandardBaseUnit(rawEnUom);
+        if (!rawEnUom || !baseUnit) {
+          setToast('Unit of Measure (EN) wajib diisi — base_unit tidak boleh kosong');
+          setIsSubmitting(false);
+          return;
+        }
+
         // Backend expects item_type as ERP category NAME (e.g. \"Machine and Equipment\"),
         // NOT IC code. Use erp_category which holds the ERP name.
         const payload = {
           id: itemId,
           item_desc: editForm.en_desc,
-          base_unit: mapToStandardBaseUnit(editForm.en_uom),
+          base_unit: baseUnit,
           item_type: editForm.erp_category || '',
           logged: currentUser || 'Unknown User'
         };

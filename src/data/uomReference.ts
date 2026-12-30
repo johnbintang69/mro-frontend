@@ -83,7 +83,9 @@ export const CN_TO_UOM_STANDARD: Record<string, string> = {
  */
 export function mapToStandardBaseUnit(input: string): string {
   const raw = (input || '').trim();
-  if (!raw) return 'PCS';
+  // NEVER default to 'PCS': an empty/unknown UoM must stay empty so the backend
+  // can reject it instead of silently storing a wrong base_unit.
+  if (!raw) return '';
   const upper = raw.toUpperCase();
 
   // If already standard, return as-is
@@ -105,7 +107,8 @@ export function mapToStandardBaseUnit(input: string): string {
     if (val.cn === raw) return val.standard;
   }
 
-  return 'PCS'; // default
+  // Unknown UoM: return the raw uppercased input instead of silently substituting 'PCS'.
+  return upper;
 }
 
 /**
