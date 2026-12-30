@@ -947,9 +947,12 @@ export default function App() {
   const currentSelection = mroRecords.find(r => r.id === selectedId);
   const deleteLocked = currentSelection ? getAgeStatus(currentSelection.createdAtMs).isExpired : true;
   const isAdminOnlyRole = authUser?.rbac_role === 'ADMIN_ONLY';
-  const isRowOwner = !!currentSelection
-    && !!authUser?.email
-    && String((currentSelection as any).logged || '').trim().toLowerCase() === String(authUser.email).trim().toLowerCase();
+  const normalize = (val?: string) => (val ?? '').trim().toLowerCase();
+  const rowOwner = normalize((currentSelection as any)?.logged);
+  const isRowOwner = Boolean(
+    rowOwner &&
+    (rowOwner === normalize(authUser?.name) || rowOwner === normalize(authUser?.email))
+  );
   const deleteOwnershipDenied = !!selectedId && !isAdminOnlyRole && !isRowOwner;
   const deleteDisabled = !selectedId || (!isAdminOnlyRole && (deleteLocked || !isRowOwner));
 
@@ -968,8 +971,8 @@ export default function App() {
     const targetRec = mroRecords.find(r => r.id === (targetId as number));
     // Ownership: only ADMIN_ONLY may delete any row; everyone else (incl. PMC_ADMIN) only their own rows.
     if (authUser?.rbac_role !== 'ADMIN_ONLY') {
-      const owner = String((targetRec as any)?.logged || '').trim().toLowerCase();
-      const me = String(authUser?.email || '').trim().toLowerCase();
+      const owner = normalize((targetRec as any)?.logged);
+      const me = normalize(authUser?.name) || normalize(authUser?.email);
       if (!owner || !me || owner !== me) {
         showToast('Hanya pembuat data atau Admin yang dapat menghapus');
         return;
