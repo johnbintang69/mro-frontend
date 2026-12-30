@@ -1,7 +1,7 @@
 # Graph Report - mro-frontend  (2026-12-30)
 
 ## Corpus Check
-- 36 files · ~98,176 words
+- 36 files · ~98,313 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: .example 1, (none) 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `25828e34`
+- Built from commit: `0460a113`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -43,10 +43,10 @@
 10. `TableLoadingRow()` - 12 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `tx_code 30 Field Mapping` --references--> `PublicCatalog()`  [EXTRACTED]
-  PEMETAAN_PMC.md → src/modals/PublicCatalog.tsx
 - `tx_code 30 Field Mapping` --references--> `ItemMasterManagement()`  [EXTRACTED]
   PEMETAAN_PMC.md → src/components/ItemMasterManagement.tsx
+- `tx_code 30 Field Mapping` --references--> `PublicCatalog()`  [EXTRACTED]
+  PEMETAAN_PMC.md → src/modals/PublicCatalog.tsx
 - `Auth & Login (401)` --references--> `postTx()`  [EXTRACTED]
   PEMETAAN_PMC.md → src/services/env.ts
 - `Auth & Login (401)` --references--> `txUrl()`  [EXTRACTED]
