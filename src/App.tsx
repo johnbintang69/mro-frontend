@@ -1777,9 +1777,9 @@ export default function App() {
                       <td className="px-4 py-3.5 text-right whitespace-nowrap tabular-nums align-middle font-mono font-bold">{rec.qty}</td>
                       <td className="px-4 py-3.5 text-center whitespace-nowrap align-middle font-mono font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
                         {(() => {
-                          const cn = item?.cn_uom || '';
-                          const en = item?.en_uom || rec.uom || item?.uom || '';
-                          if (cn && en) return `${cn} / ${en}`;
+                          const cn = item?.cn_uom || (rec as any).base_unit_src || '';
+                          const en = item?.en_uom || rec.uom || item?.uom || (rec as any).base_unit || '';
+                          if (cn && en && cn !== en) return `${cn} / ${en}`;
                           return cn || en || '—';
                         })()}
                       </td>
